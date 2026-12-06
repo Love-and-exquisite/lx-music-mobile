@@ -94,6 +94,15 @@ APK 里 `UtilsModule.getLowBeamState(Promise)` 通过**反射**访问
   - 单个子目录不可读（权限/介质移除）只跳过该目录，不会让整次扫描失败；
   - 音频识别除 `mimeType` 外增加扩展名兜底（SAF 常返回 `application/octet-stream` 或 null）；
   - 元数据解析失败的歌曲仍以文件名入库，不再从列表里消失。
+- **扫描速度**（车机上调过一轮，明显快于最初版本）：
+  - 每首歌只调用**一次**原生读取：`TagModule.getAllTags` 用单个 `MediaMetadataRetriever` 同时取歌名/歌手/专辑/时长/码率/作曲人/年份/流派/track/disc，
+    替代原来 `readMetadata` + `getExtraTags` 两次打开文件（老版本 APK 没有该接口时自动退回两次调用）。
+  - **元数据缓存**：按 `路径 + 修改时间 + 大小` 缓存已解析结果（storage key `@local_music_meta_cache`），
+    再次扫描（包括每次启动的自动扫描）只读变化的文件；缓存按当前文件夹裁剪，不会无限增长。
+  - 读取并发 6，并**渐进刷新列表**（每约 0.8 秒或 80 首写回一次），扫描过程中就能看到歌、点播放。
+- **进度显示**：扫描开始后，本地曲库页顶部显示进度面板 ——
+  扫描阶段显示「正在扫描文件夹，已发现 N 首（M 个目录）」与当前目录；
+  读取阶段显示「正在读取音乐信息 done / total」+ 进度条 + 失败数量。
 
 ### 本地曲库（按艺人 / 作曲人 / 专辑 / 发布时间分组 + 分页）
 
@@ -103,10 +112,13 @@ APK 里 `UtilsModule.getLowBeamState(Promise)` 通过**反射**访问
 - **四个维度**：艺人、作曲人、专辑、发布时间。点击分组进入组内歌曲列表，可「播放全部」（组内循环）。
 - **分页**：分组列表每页 30 组、组内歌曲每页 100 首，底部「上一页 / 第 x/y 页 / 下一页」。
   分页是纯前端切片（`paginate`），不做懒加载，避免车机上出现滚动抖动。
-- **排序**：时间维度新的在前、未知年份最后；其它维度按歌曲数量倒序，数量相同按名称排序；「未知」分组恒在最后。
+- **排序**：时间维度新的在前；其它维度按歌曲数量倒序，数量相同按名称排序；
+  缺标签的歌统一进「**未分组**」并**固定排在第一页第一个**，随时能点进去（不会因为分组多而被挤到后面翻不到）。
 - **标签来源**：`readMetadata` 只能拿到 歌名/歌手/专辑/时长/码率，**没有作曲人(TCOM)与年份(TDRC/TYER)**。
-  因此新增原生模块 `TagModule`（`MediaMetadataRetriever` 实现，支持 `content://`），扫描时与 `readMetadata` 并发补标签，
-  写入 `MusicInfoLocal.meta.{composer,year,genre,track,disc}`。缺失时优雅降级为「未知作曲人 / 未知年份」，
+  因此新增原生模块 `TagModule`（`MediaMetadataRetriever` 实现，支持 `content://`）：
+  - `getAllTags`：一次调用取「基础信息 + 扩展标签」，扫描主路径用它（性能关键）；
+  - `getExtraTags`：只取扩展标签，老版本 APK 没有 `getAllTags` 时的兼容路径。
+  标签写入 `MusicInfoLocal.meta.{composer,year,genre,track,disc}`；缺失时归入「未分组」，
   并在维度页顶部提示当前构建不支持标签。
 - **注意**：已有列表项在旧版本里没有这两个字段，升级后需要点一次「重新扫描」才能补齐分组。
 
@@ -115,8 +127,9 @@ APK 里 `UtilsModule.getLowBeamState(Promise)` 通过**反射**访问
 | --- | --- |
 | `src/screens/Home/Views/LocalMusic/index.tsx` | 本地曲库页：维度切换、分组列表、组内列表、分页、播放 |
 | `src/core/local/group.ts` | 纯函数：四维度分组、排序、分页（可单测） |
-| `src/utils/localTags.ts` | `TagModule` 的 JS 桥，缺模块时退化为全 null |
-| `android/.../local/TagModule.java`、`TagPackage.java` | 原生标签模块 |
+| `src/utils/localTags.ts` | `TagModule` 的 JS 桥：`readFullMetadata` 优先一次调用，缺模块时退化为两次调用 |
+| `src/core/local/progress.ts` | 扫描/读取进度状态与订阅（`useLocalScanProgress`） |
+| `android/.../local/TagModule.java`、`TagPackage.java` | 原生标签模块（`getAllTags` 一次读全 + `getExtraTags` 兼容） |
 | `src/config/constant.ts` | `NAV_MENUS` 新增 `nav_local` |
 
 代码位置：

@@ -60,8 +60,11 @@ export const getGroupValue = (music: LX.Music.MusicInfoLocal, dimension: GroupDi
   }
 }
 
+/** 空值歌曲归入的「未分组」，固定排在第一页第一个，避免被大量分组挤到后面翻不到 */
+export const UNKNOWN_GROUP_KEY = '\u0000unknown'
+
 /**
- * 按维度分组，空值的歌归入「未知」分组并排在最后
+ * 按维度分组，空值的歌归入「未分组」并固定排在最前
  */
 export const buildGroups = (
   musics: LX.Music.MusicInfoLocal[],
@@ -72,7 +75,7 @@ export const buildGroups = (
 
   for (const music of musics) {
     const value = getGroupValue(music, dimension)
-    const key = value || '\u0000unknown'
+    const key = value || UNKNOWN_GROUP_KEY
     let group = map.get(key)
     if (!group) {
       group = {
@@ -88,19 +91,19 @@ export const buildGroups = (
 
   const groups = [...map.values()]
   if (dimension === 'year') {
-    // 发布时间：新的在前，未知年份排最后
+    // 发布时间：新的在前，未分组固定最前
     groups.sort((a, b) => {
-      const aUnknown = a.key === '\u0000unknown'
-      const bUnknown = b.key === '\u0000unknown'
-      if (aUnknown != bUnknown) return aUnknown ? 1 : -1
+      const aUnknown = a.key === UNKNOWN_GROUP_KEY
+      const bUnknown = b.key === UNKNOWN_GROUP_KEY
+      if (aUnknown != bUnknown) return aUnknown ? -1 : 1
       return b.sortValue - a.sortValue
     })
   } else {
-    // 其它维度：歌多的在前，数量相同按名称排序
+    // 其它维度：歌多的在前，数量相同按名称排序，未分组固定最前
     groups.sort((a, b) => {
-      const aUnknown = a.key === '\u0000unknown'
-      const bUnknown = b.key === '\u0000unknown'
-      if (aUnknown != bUnknown) return aUnknown ? 1 : -1
+      const aUnknown = a.key === UNKNOWN_GROUP_KEY
+      const bUnknown = b.key === UNKNOWN_GROUP_KEY
+      if (aUnknown != bUnknown) return aUnknown ? -1 : 1
       if (a.musics.length != b.musics.length) return b.musics.length - a.musics.length
       return a.title.localeCompare(b.title)
     })

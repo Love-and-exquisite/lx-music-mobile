@@ -14,6 +14,7 @@ import {
   type MusicGroup,
 } from '@/core/local/group'
 import { LOCAL_LIST_ID, LIST_IDS } from '@/config/constant'
+import { useLocalScanProgress, type LocalScanProgress } from '@/core/local/progress'
 import { useListFetching } from '@/store/list/hook'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n, type Message } from '@/lang'
@@ -34,12 +35,7 @@ const DIMENSION_LABEL_KEY: Record<GroupDimension, keyof Message> = {
   album: 'local_music_group_album',
   year: 'local_music_group_year',
 }
-const UNKNOWN_LABEL_KEY: Record<GroupDimension, keyof Message> = {
-  artist: 'local_music_unknown_artist',
-  composer: 'local_music_unknown_composer',
-  album: 'local_music_unknown_album',
-  year: 'local_music_unknown_year',
-}
+const UNKNOWN_LABEL_KEY: keyof Message = 'local_music_ungrouped'
 
 /** 加载本地音乐列表，列表被扫描覆盖时自动刷新 */
 const useLocalMusics = () => {
@@ -143,18 +139,52 @@ const Pagination = memo(({ page, totalPages, onChange }: {
   )
 })
 
+/** 扫描/读取进度面板 */
+const ScanProgressPanel = memo(({ progress }: { progress: LocalScanProgress }) => {
+  const theme = useTheme()
+  const t = useI18n()
+  if (progress.phase == 'idle') return null
+
+  const isScanningDir = progress.phase == 'scanning'
+  const percent = progress.total ? Math.min(1, Math.max(0, progress.done / progress.total)) : 0
+
+  return (
+    <View style={styles.progressPanel}>
+      <Text size={11} color={theme['c-font-label']} numberOfLines={1}>
+        {isScanningDir
+          ? t('local_music_scan_scanning', { found: progress.found, dirs: progress.dirs })
+          : t('local_music_scan_reading', { done: progress.done, total: progress.total })}
+      </Text>
+      {isScanningDir
+        ? progress.currentDir
+          ? <Text size={10} color={theme['c-350']} numberOfLines={1} style={styles.progressDesc}>{progress.currentDir}</Text>
+          : null
+        : (
+          <View style={styles.progressBar}>
+            <View style={{ ...styles.progressBarInner, flex: Math.max(percent, 0.002), backgroundColor: theme['c-primary'] }} />
+            <View style={{ flex: Math.max(1 - percent, 0.002) }} />
+          </View>
+          )}
+      {progress.failed
+        ? <Text size={10} color={theme['c-350']} style={styles.progressDesc}>{t('local_music_scan_failed_count', { failed: progress.failed })}</Text>
+        : null}
+    </View>
+  )
+})
+
 export default () => {
   const theme = useTheme()
   const t = useI18n()
   const musics = useLocalMusics()
   const fetching = useListFetching(LOCAL_LIST_ID)
+  const scanProgress = useLocalScanProgress()
 
   const [dimension, setDimension] = useState<GroupDimension>('artist')
   const [groupPage, setGroupPage] = useState(1)
   const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null)
   const [songPage, setSongPage] = useState(1)
 
-  const groups = useMemo(() => buildGroups(musics, dimension, t(UNKNOWN_LABEL_KEY[dimension])), [musics, dimension, t])
+  const groups = useMemo(() => buildGroups(musics, dimension, t(UNKNOWN_LABEL_KEY)), [musics, dimension, t])
 
   // 切换维度时回到第一页并退出分组详情
   useEffect(() => {
@@ -247,6 +277,7 @@ export default () => {
     return (
       <View style={styles.container}>
         {header}
+        <ScanProgressPanel progress={scanProgress} />
         {fetching
           ? <Loading />
           : <View style={styles.empty}>
@@ -262,6 +293,7 @@ export default () => {
   return (
     <View style={styles.container}>
       {header}
+      <ScanProgressPanel progress={scanProgress} />
       {activeGroup && songPageData
         ? (
           <View style={styles.container}>
@@ -341,6 +373,25 @@ const styles = createStyle({
   tip: {
     paddingLeft: 16,
     paddingBottom: 6,
+  },
+  progressPanel: {
+    paddingLeft: 16,
+    paddingRight: 16,
+    paddingBottom: 8,
+  },
+  progressDesc: {
+    marginTop: 3,
+  },
+  progressBar: {
+    flexDirection: 'row',
+    height: 3,
+    borderRadius: 2,
+    marginTop: 6,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(128,128,128,0.25)',
+  },
+  progressBarInner: {
+    borderRadius: 2,
   },
   item: {
     flexDirection: 'row',

@@ -41,8 +41,8 @@ export interface ScanAudioFilesOptions {
   maxDepth?: number
   /** 同时读取的目录数，默认 4 */
   concurrency?: number
-  /** 进度回调：已找到的音频数、已扫描的目录数 */
-  onProgress?: (found: number, scannedDirs: number) => void
+  /** 进度回调：已找到的音频数、已扫描的目录数、当前目录路径 */
+  onProgress?: (found: number, scannedDirs: number, dirPath: string) => void
 }
 
 /**
@@ -87,7 +87,7 @@ export const scanAudioFiles = async(dirPath: string, options: ScanAudioFilesOpti
           result.push(node)
         }
       }
-      options.onProgress?.(result.length, scannedDirs)
+      options.onProgress?.(result.length, scannedDirs, dir.path)
     }
   }
 

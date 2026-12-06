@@ -82,6 +82,84 @@ public class TagModule extends ReactContextBaseJavaModule {
     }
 
     /**
+     * 一次性读取「基础信息 + 扩展标签」。
+     *
+     * 扫描本地音乐时每首歌原来要建两个 MediaMetadataRetriever（readMetadata 一个、getExtraTags 一个），
+     * 而每建一次都要重新打开文件、解析容器，在车机上非常慢。这里合并成一次读取，
+     * JS 侧优先用它，拿不到再退化成「基础信息 + 扩展标签」两次调用。
+     */
+    @ReactMethod
+    public void getAllTags(String path, Promise promise) {
+        if (path == null || path.isEmpty()) {
+            promise.resolve(createEmptyFullResult());
+            return;
+        }
+
+        new Thread(() -> {
+            WritableMap result = null;
+            try {
+                result = readAllTags(path);
+            } catch (Exception e) {
+                Log.w(TAG, "getAllTags failed: " + path, e);
+            }
+            try {
+                promise.resolve(result != null ? result : createEmptyFullResult());
+            } catch (Exception e) {
+                Log.w(TAG, "getAllTags resolve failed: " + path, e);
+            }
+        }, "TagModule-getAllTags").start();
+    }
+
+    private WritableMap readAllTags(String path) {
+        WritableMap result = createEmptyFullResult();
+        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+        try {
+            setDataSource(retriever, path);
+            putMetadata(result, retriever, "name", MediaMetadataRetriever.METADATA_KEY_TITLE);
+            putMetadata(result, retriever, "singer", MediaMetadataRetriever.METADATA_KEY_ARTIST);
+            putMetadata(result, retriever, "albumName", MediaMetadataRetriever.METADATA_KEY_ALBUM);
+            putMetadata(result, retriever, "bitrate", MediaMetadataRetriever.METADATA_KEY_BITRATE);
+            putMetadata(result, retriever, "composer", MediaMetadataRetriever.METADATA_KEY_COMPOSER);
+            putMetadata(result, retriever, "year", MediaMetadataRetriever.METADATA_KEY_YEAR);
+            putMetadata(result, retriever, "genre", MediaMetadataRetriever.METADATA_KEY_GENRE);
+            putMetadata(result, retriever, "track", MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER);
+            putMetadata(result, retriever, "disc", MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER);
+            putMetadata(result, retriever, "albumArtist", MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST);
+
+            String duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+            if (duration != null && !duration.trim().isEmpty()) {
+                try {
+                    // MediaMetadataRetriever 返回的是毫秒，JS 侧 interval 用秒
+                    double seconds = Double.parseDouble(duration.trim()) / 1000d;
+                    result.putDouble("interval", seconds);
+                } catch (NumberFormatException e) {
+                    result.putNull("interval");
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "readAllTags failed: " + path, e);
+            result = createEmptyFullResult();
+        } finally {
+            try {
+                retriever.release();
+            } catch (Exception e) {
+                Log.w(TAG, "getAllTags release failed: " + path, e);
+            }
+        }
+        return result;
+    }
+
+    private WritableMap createEmptyFullResult() {
+        WritableMap map = createEmptyResult();
+        map.putNull("name");
+        map.putNull("singer");
+        map.putNull("albumName");
+        map.putNull("bitrate");
+        map.putNull("interval");
+        return map;
+    }
+
+    /**
      * content:// 走 SAF 的 Uri 重载，普通文件路径走 String 重载。
      */
     private void setDataSource(MediaMetadataRetriever retriever, String path) {

@@ -3,15 +3,25 @@ import { createList, overwriteListMusics, setActiveList, setFetchingListStatus }
 import { updateSetting } from '@/core/common'
 import listState from '@/store/list/state'
 import settingState from '@/store/setting/state'
-import { scanAudioFiles, readMetadata, type MusicMetadataFull } from '@/utils/localMediaMetadata'
-import { getExtraTags, type LocalExtraTags } from '@/utils/localTags'
-import { selectManagedFolder } from '@/utils/fs'
+import { scanAudioFiles, type MusicMetadataFull } from '@/utils/localMediaMetadata'
+import { readFullMetadata, type LocalExtraTags } from '@/utils/localTags'
+import { selectManagedFolder, type FileType } from '@/utils/fs'
 import { formatPlayTime2 } from '@/utils'
 import { getData, saveData } from '@/plugins/storage'
 import { log } from '@/utils/log'
 import { toast } from '@/utils/tools'
+import { resetLocalScanProgress, setLocalScanProgress } from './progress'
 
 const LOCAL_MUSIC_INITED_KEY = '@local_music_inited'
+const LOCAL_MUSIC_CACHE_KEY = '@local_music_meta_cache'
+
+/** 读取标签的并发数：车机 CPU 性能有限，太高反而更慢 */
+const READ_CONCURRENCY = 6
+/** 扫描阶段的进度上报间隔 */
+const SCAN_PROGRESS_INTERVAL = 200
+/** 列表渐进刷新间隔（毫秒）与条数 */
+const LIST_FLUSH_INTERVAL = 800
+const LIST_FLUSH_COUNT = 80
 
 /**
  * 本地音乐库
@@ -19,6 +29,15 @@ const LOCAL_MUSIC_INITED_KEY = '@local_music_inited'
  * 设计：本地音乐用一个固定 id 的用户列表承载，列表内容 = 某个文件夹的镜像。
  * 这样可以直接复用已有的列表 UI / 排序 / 搜索 / 播放逻辑，无需新增页面。
  */
+
+interface MetaCacheItem {
+  /** 文件修改时间 */
+  m: number
+  /** 文件大小 */
+  s: number
+  music: LX.Music.MusicInfoLocal
+}
+type MetaCache = Record<string, MetaCacheItem>
 
 export const buildLocalMusicInfo = (
   filePath: string,
@@ -66,6 +85,23 @@ const buildLocalMusicInfoByFilePath = (filePath: string): LX.Music.MusicInfoLoca
   }
 }
 
+const getMetaCache = async(): Promise<MetaCache> => {
+  try {
+    const cache = await getData<MetaCache>(LOCAL_MUSIC_CACHE_KEY)
+    return cache && typeof cache == 'object' ? cache : {}
+  } catch {
+    return {}
+  }
+}
+
+const saveMetaCache = async(cache: MetaCache) => {
+  try {
+    await saveData(LOCAL_MUSIC_CACHE_KEY, cache)
+  } catch (err: any) {
+    log.warn('save local music cache failed: ' + (err?.message ?? String(err)))
+  }
+}
+
 export const getLocalListInfo = () => listState.userList.find(l => l.id === LOCAL_LIST_ID)
 
 /**
@@ -82,26 +118,71 @@ export const ensureLocalList = async() => {
   return getLocalListInfo()
 }
 
-const createMusicInfos = async(filePaths: string[], errorPath: string[]): Promise<Map<string, LX.Music.MusicInfoLocal>> => {
-  const list = new Map<string, LX.Music.MusicInfoLocal>()
-  const paths = [...filePaths]
-  while (paths.length) {
-    const tasks = paths.splice(0, 5)
-    await Promise.all(tasks.map(async path => {
-      // 基础标签与扩展标签(作曲人/年份)一起读，扩展标签失败不影响歌曲入库
-      const [info, tags] = await Promise.all([readMetadata(path), getExtraTags(path)])
-      return [path, info, tags] as const
-    })).then((res) => {
-      for (const [path, info, tags] of res) {
-        if (!info) {
-          errorPath.push(path)
-          continue
-        }
-        list.set(path, buildLocalMusicInfo(path, info, tags))
-      }
-    })
+let lastScanProgressAt = 0
+
+const reportScanProgress = (found: number, dirs: number, currentDir: string, force = false) => {
+  const now = Date.now()
+  if (!force && now - lastScanProgressAt < SCAN_PROGRESS_INTERVAL) return
+  lastScanProgressAt = now
+  setLocalScanProgress({ phase: 'scanning', found, dirs, currentDir })
+}
+
+/**
+ * 逐首读取标签并填充到列表
+ *
+ * - 命中缓存的歌曲（路径 + 修改时间 + 大小都没变）不再读取标签；
+ * - 每处理一段时间把已有结果写回列表，用户能实时看到"已录入多少首"；
+ */
+const readMusicInfos = async(files: FileType[], cache: MetaCache) => {
+  const musics = new Map<string, LX.Music.MusicInfoLocal>()
+  const errorPaths: string[] = []
+  const total = files.length
+  let done = 0
+  let lastFlushAt = 0
+  let flushChain: Promise<unknown> = Promise.resolve()
+
+  const flush = (force = false) => {
+    const now = Date.now()
+    if (!force && now - lastFlushAt < LIST_FLUSH_INTERVAL) return
+    lastFlushAt = now
+    const snapshot = files.map(file => musics.get(file.path) ?? buildLocalMusicInfoByFilePath(file.path))
+    // 串行写回，避免多次 overwrite 乱序覆盖
+    flushChain = flushChain
+      .then(() => overwriteListMusics(LOCAL_LIST_ID, snapshot))
+      .catch((err: any) => { log.warn('flush local music list failed: ' + (err?.message ?? String(err))) })
   }
-  return list
+
+  let cursor = 0
+  const worker = async() => {
+    while (cursor < files.length) {
+      const file = files[cursor++]
+      const mtime = file.lastModified ?? 0
+      const size = file.size ?? 0
+      const cached = cache[file.path]
+      if (cached && cached.m === mtime && cached.s === size) {
+        musics.set(file.path, cached.music)
+      } else {
+        const { info, tags } = await readFullMetadata(file.path)
+        if (info) {
+          const music = buildLocalMusicInfo(file.path, info, tags)
+          musics.set(file.path, music)
+          cache[file.path] = { m: mtime, s: size, music }
+        } else {
+          errorPaths.push(file.path)
+        }
+      }
+      done++
+      if (done % 20 === 0 || done === total) {
+        setLocalScanProgress({ phase: 'reading', total, done, failed: errorPaths.length })
+      }
+      flush()
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, files.length) }, worker))
+  flush(true)
+  await flushChain
+  return { musics, errorPaths }
 }
 
 /**
@@ -112,45 +193,52 @@ const createMusicInfos = async(filePaths: string[], errorPath: string[]): Promis
 export const scanLocalMusic = async(folder: string, isSilent: boolean = false) => {
   await ensureLocalList()
   setFetchingListStatus(LOCAL_LIST_ID, true)
+  setLocalScanProgress({ phase: 'scanning', found: 0, dirs: 0, currentDir: folder })
   try {
     log.info(`scan local music folder: ${folder}`)
-    let lastLogTime = 0
     const files = await scanAudioFiles(folder, {
-      onProgress: (found, scannedDirs) => {
-        // 递归扫描大目录时可能耗时较久，定期记录进度便于排查
-        const now = Date.now()
-        if (now - lastLogTime < 2000) return
-        lastLogTime = now
-        log.info(`scan local music: found ${found} audio files in ${scannedDirs} dirs`)
+      onProgress: (found, scannedDirs, currentDir) => {
+        reportScanProgress(found, scannedDirs, currentDir)
       },
     })
     log.info(`scan local music finished: ${files.length} audio files`)
     if (!files.length) {
+      resetLocalScanProgress()
       if (!isSilent) toast(global.i18n.t('list_local_music_empty_tip'), 'long')
       return
     }
-    // 先以文件名建立列表，保证扫描过程中即可看到、可播放
+    // 先以文件名建立列表，保证读取标签期间列表里已经有歌、可以播放
     await overwriteListMusics(LOCAL_LIST_ID, files.map(file => buildLocalMusicInfoByFilePath(file.path)))
     if (!isSilent) toast(global.i18n.t('list_local_music_scan_tip', { total: files.length }), 'long')
 
-    const errorPath: string[] = []
-    const musicInfos = await createMusicInfos(files.map(file => file.path), errorPath)
-    // 元数据解析失败的也保留（用文件名占位），否则子目录里格式特殊的歌会被丢掉
-    const musics = files.map(file => musicInfos.get(file.path) ?? buildLocalMusicInfoByFilePath(file.path))
-    await overwriteListMusics(LOCAL_LIST_ID, musics)
-    if (errorPath.length) {
-      log.warn('Parse local music metadata failed:\n' + errorPath.map(p => p.split('/').at(-1)).join('\n'))
+    setLocalScanProgress({ phase: 'reading', total: files.length, done: 0, failed: 0 })
+    const cache = await getMetaCache()
+    const { musics, errorPaths } = await readMusicInfos(files, cache)
+    const result = files.map(file => musics.get(file.path) ?? buildLocalMusicInfoByFilePath(file.path))
+    await overwriteListMusics(LOCAL_LIST_ID, result)
+
+    // 只保留本次扫描到的文件，避免切换文件夹后缓存无限膨胀
+    const nextCache: MetaCache = {}
+    for (const file of files) {
+      const item = cache[file.path]
+      if (item) nextCache[file.path] = item
+    }
+    await saveMetaCache(nextCache)
+
+    if (errorPaths.length) {
+      log.warn('Parse local music metadata failed:\n' + errorPaths.map(p => p.split('/').at(-1)).join('\n'))
     }
     if (!isSilent) {
       toast(global.i18n.t('list_local_music_scan_success', {
         total: files.length,
-        failed: errorPath.length,
+        failed: errorPaths.length,
       }), 'long')
     }
   } catch (err: any) {
     log.error(err?.stack ?? String(err))
     if (!isSilent) toast(global.i18n.t('list_local_music_scan_failed'), 'long')
   } finally {
+    resetLocalScanProgress()
     setFetchingListStatus(LOCAL_LIST_ID, false)
   }
 }
