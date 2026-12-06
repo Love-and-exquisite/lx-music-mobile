@@ -1,0 +1,125 @@
+name: Build Android APK (BYD 车机 / arm64)
+
+# 说明：
+# 1. 在 GitHub 的机器上构建，可直接产出「比亚迪车机可安装」的 arm64-v8a release APK。
+# 2. 默认 applicationId 已伪装为 com.netease.cloudmusic.iot（与参考 APK 一致，
+#    部分车机/语音白名单按包名识别）；想改回 cn.toside.music.mobile 就手动跑一次并填 appId。
+# 3. release 使用仓库自带的 android/app/debug.keystore 签名（RN 模板自带），
+#    因此产物可直接安装，但签名是 debug 证书；要正式证书请自行加 secrets（见文末）。
+# 4. 4 个 react-native 依赖以 file:./vendor/xxx 形式随仓库提交，CI 不需要访问 fork 仓库。
+
+on:
+  workflow_dispatch:
+    inputs:
+      appId:
+        description: 'applicationId（留空则用 com.netease.cloudmusic.iot）'
+        required: false
+        default: 'com.netease.cloudmusic.iot'
+      arch:
+        description: '目标 ABI（车机通常用 arm64-v8a）'
+        required: false
+        default: 'arm64-v8a'
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+      GRADLE_OPTS: -Xmx4g -Dorg.gradle.jvmargs=-Xmx4g
+      APP_ID: ${{ inputs.appId || 'com.netease.cloudmusic.iot' }}
+      ARCH: ${{ inputs.arch || 'arm64-v8a' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install required SDK packages
+        run: |
+          set -e
+          # async-storage 等库仍要求 build-tools 34.0.0；RN 0.73 需要 NDK 26.1 + CMake 3.22.1
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          for pkg in "build-tools;34.0.0" "platforms;android-34" "ndk;26.1.10909125" "cmake;3.22.1"; do
+            if ! sdkmanager --list_installed 2>/dev/null | grep -q "^${pkg%%;*};"; then
+              echo "installing $pkg"
+              sdkmanager "$pkg" > /dev/null
+            fi
+          done
+          ls "$ANDROID_HOME/ndk"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Install JS dependencies
+        run: |
+          set -e
+          # --install-links 让 file: 依赖被复制而不是软链接，避免 metro 解析到工程外
+          npm install --no-audit --no-fund --legacy-peer-deps --install-links
+
+      - name: Show appId / arch
+        run: |
+          echo "applicationId = $APP_ID"
+          echo "abi           = $ARCH"
+          echo "version       = $(node -p "require('./package.json').version") ($(node -p "require('./package.json').versionCode"))"
+
+      - name: Build release APK
+        working-directory: android
+        run: |
+          set -e
+          chmod +x gradlew
+          ./gradlew assembleRelease \
+            -PreactNativeArchitectures="$ARCH" \
+            -PappId="$APP_ID" \
+            --no-daemon \
+            --stacktrace
+
+      - name: Verify APK
+        run: |
+          set -e
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n1)
+          echo "APK=$APK"
+          "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$APK" | head -n 5 || true
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$APK" || true
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lx-music-byd-${{ inputs.arch || 'arm64-v8a' }}
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+# 想用正式证书签名（可选）：
+# 1. 本地生成 keystore，`base64 -w0 my.keystore` 得到字符串；
+# 2. 仓库 Settings → Secrets and variables → Actions 新建：
+#      KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
+# 3. 在 android/app/build.gradle 的 signingConfigs 里读这些环境变量，
+#    并把 release 的 signingConfig 指向它（当前默认用 debug 证书签名）。

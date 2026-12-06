@@ -1,0 +1,245 @@
+# 比亚迪车机适配说明（基于 lx-music-mobile）
+
+本项目是 [lx-music-mobile](https://github.com/lyswhut/lx-music-mobile) 的**比亚迪车机定制分支**：
+
+1. 把参考 APK（`LuoXue-Music-BYD-v1.0.32-arm64-v8a.apk`）里**适配比亚迪车机**的原生能力，用纯 Java 重写并移植进来；
+2. 把产品重心从「在线音源搜索」改为「**本地音乐优先**」：新增本地音乐库、设置项，并让应用默认落在「我的列表」。
+
+> 参考 APK 是 lx-music-mobile 的定制构建（`com.netease.cloudmusic.iot`，versionCode 132003），
+> 所以本移植以 lx-music-mobile 为基线而不是 lx-music-desktop（Electron 版无法运行在 Android 车机上）。
+
+---
+
+## 一、参考 APK 的分析结论
+
+APK 结构与关键证据：
+
+| 项 | 值 |
+| --- | --- |
+| 包名 | `com.netease.cloudmusic.iot`（伪装成网易云音乐 IoT 包名，便于车机/语音白名单识别） |
+| 版本 | versionName 1.0.32 / versionCode 132003 |
+| 技术栈 | React Native + Hermes（`assets/index.android.bundle` 为 Hermes 字节码） |
+| 原生库 | `lib/arm64-v8a/libhermes.so`、`libreactnativejni.so`、`libquickjs-android-wrapper.so` 等 |
+| 播放器 | `react-native-track-player`（`com.guichaguri.trackplayer.service.MusicService`） |
+
+APK 相比上游新增的 Java 包：`voice`（10 个类，BYD 语音适配）、`eq`、`lanImport`。
+`eq`/`lanImport` 与该分支自身功能相关，**不属于比亚迪适配，本次未移植**。
+
+### BYD 相关组件（全部已还原并重写）
+
+| 类 | 作用 |
+| --- | --- |
+| `VoiceModule` | RN 原生模块，JS 侧 API：`consumePendingCommand` / `clearPendingCommand` / `getTipEnabled` / `setTipEnabled` / `reregisterVoice` / `reportState` |
+| `VoicePackage` | 注册 `VoiceModule` |
+| `VoiceEvent` | 向 JS 发 `voice-command` 事件（`RCTDeviceEventEmitter`） |
+| `VoiceReceiver` | 广播接收器：解析车机语音/酷我车机协议广播 → 转成 JS 指令 |
+| `VoiceRelayActivity` | 透明中转 Activity：被广播拉起时转发给 `VoiceReceiver` 后立即结束（不改栈） |
+| `VoiceRegistrar` | 向 `com.byd.autovoice` 发送 `FUNCTION_UPDATE`，声明「我是可被语音控制的音乐应用」 |
+| `VoiceStateReporter` | 向车机上报当前播放状态（歌名/歌手/播放中） |
+| `VoicePendingStore` | 冷启动暂存语音指令（应用未启动时先存，起来后再消费） |
+| `VoiceSettings` | 语音提示开关（SharedPreferences `voice_settings`，`tip_enabled` 默认 true） |
+| `VoiceWakeReceiver` | 备用唤醒接收器（参考 APK 未在 manifest 注册，本移植同样保留但不注册） |
+
+### 语音协议（本移植完整实现）
+
+**比亚迪语音助手**（`com.byd.autovoice`，发广播给本应用）：
+
+| action | 语义 | 本应用行为 |
+| --- | --- | --- |
+| `com.byd.action.AUTOVOICE_SEARCH` | 语音点歌（关键词在 `EXTRA_KEYWORDS_SEARCH`，歌手在 `EXTRA_ARTIST_SEARCH`） | 清洗关键词 → 在线搜索 → 播放第一首 |
+| `com.byd.action.AUTOVOICE_SEARCH_PLUS` | 同上（增强版） | 同上 |
+| `com.byd.action.AUTOVOICE_PLAY_FAVORITE` | 播放收藏 | 播放「我的收藏」列表 |
+| `com.byd.action.AUTOVOICE_PLAY_RANDOM` | 随机播放 | 继续播放 |
+| `com.byd.action.AUTOVOICE_PLAY_LATELY` | 播放最近 | 继续播放 |
+| `com.byd.action.AUTOVOICE_PLAY_DOWNLOAD` | 播放下载 | 继续播放 |
+| `com.byd.action.AUTOVOICE_RECOMMEND` | 推荐 | 继续播放 |
+| `com.byd.action.AUTOVOICE_JUMP_TO` | 跳转/打开 | 打开应用 |
+
+**兼容酷我车机协议**（`cn.kuwo.kwmusicauto.action.*`，部分车机语音走这套）：
+`STARTAPP`/`JUMP`/`PAGE_OPERATION` → 打开应用；`SEARCH_MUSIC`/`PLAY_MUSIC`/`PLAY_MUSIC_BY_TYPE`/`PLAY_ALBUM`/`PLAY_MUSIC_INDEX`/`SEARCH_AND_PLAY_MUSIC_BY_SONGLISTID` → 搜索并播放（关键词按 13 种字段名、歌手按 11 种字段名提取）；`OPEN_FAVORITE_MUSIC`/`vip.PLAY_ALL_MUSIC`/`RANDOM_PLAY_MUSIC` → 继续播放。
+
+**媒体按键**：`android.intent.action.MEDIA_BUTTON` + `EXTRA` 字符串（`play`/`pause`/`toggle`/`next`/`prev`）。
+
+**本应用 → 车机**：
+
+| action | 说明 |
+| --- | --- |
+| `com.byd.action.FUNCTION_UPDATE` | 注册为可控音乐应用（携带 `EXTRA_PACKAGE_NAME`/`EXTRA_APPLICATION_TYPE=MUSIC`/`ISCONTROL=true`/`EXTRA_SERVICE_NAME`） |
+| `com.byd.action.NOTIFY_AUTOVOICE_CURRENT_STATE` | 上报播放态（`EXTRA_PROGRAM_NAME` 歌名、`EXTRA_PROGRAM_TAGS` 歌手、`EXTRA_PALY_STATE` 1=播放 / 0=暂停，拼写沿用原 APK） |
+
+### 近光灯
+APK 里 `UtilsModule.getLowBeamState(Promise)` 通过**反射**访问
+`android.hardware.bydauto.light.BYDAutoLightDevice#getLightStatus(int)`（参数 `2`），
+返回值 `1` 表示近光灯开启，失败时返回 `{available:false,state:"unknown"}`。
+因为是反射，**不需要引入比亚迪 SDK 即可编译**。本移植已在 `UtilsModule` 中实现，可在 JS 侧用
+`NativeModules.UtilsModule.getLowBeamState()` 调用（例如做「夜间自动深色主题」）。
+
+---
+
+## 二、本地音乐改造（本次重点）
+
+上游的「本地音乐」只有「把文件添加到列表」这一条路径。本移植增加了**本地音乐库**：
+
+- **实现方式**：用固定 id 的用户列表 `local`（`LOCAL_LIST_ID`）承载本地音乐，内容是所选文件夹的镜像。
+  这样排序、搜索、播放、收藏、歌词、封面等全部复用现有列表实现，改动小、行为稳定。
+- **入口**：列表页抽屉「我的列表」里会出现 **本地音乐**（首次启动自动创建并选中）。
+- **设置**：`设置 → 列表设置 → 本地音乐`
+  - 显示当前文件夹 / 「选择文件夹」/「重新扫描」/「启动时自动扫描」
+  - 以及「车机语音 → 语音提示」开关（仅真机存在 `VoiceModule` 时显示）
+- **默认落地页**：`viewPrevState.id` 由 `nav_search` 改为 `nav_love`，启动直接进入列表（车机以本地音乐为主）。
+- **递归扫描**：上游的 `scanAudioFiles` 只读一层目录（`readDir` 单层），选到 `Music/` 这类按歌手/专辑分子目录的目录会漏歌。
+  这里改成广度优先递归（`src/utils/localMediaMetadata.ts`）：
+  - 最多 4 个目录并发读取、默认递归深度 32，路径去重防环；
+  - 跳过 `.` 开头的隐藏目录、`LOST.DIR`、`$RECYCLE.BIN`、`System Volume Information`，以及存储根下的 `Android/data`、`Android/obb`；
+  - 单个子目录不可读（权限/介质移除）只跳过该目录，不会让整次扫描失败；
+  - 音频识别除 `mimeType` 外增加扩展名兜底（SAF 常返回 `application/octet-stream` 或 null）；
+  - 元数据解析失败的歌曲仍以文件名入库，不再从列表里消失。
+
+### 本地曲库（按艺人 / 作曲人 / 专辑 / 发布时间分组 + 分页）
+
+新增一个独立的导航页 **本地曲库**（`nav_local`，抽屉菜单自动出现，图标 `sd-card`），
+用于在大曲库下按维度浏览，避免车机上翻几千首的平铺列表：
+
+- **四个维度**：艺人、作曲人、专辑、发布时间。点击分组进入组内歌曲列表，可「播放全部」（组内循环）。
+- **分页**：分组列表每页 30 组、组内歌曲每页 100 首，底部「上一页 / 第 x/y 页 / 下一页」。
+  分页是纯前端切片（`paginate`），不做懒加载，避免车机上出现滚动抖动。
+- **排序**：时间维度新的在前、未知年份最后；其它维度按歌曲数量倒序，数量相同按名称排序；「未知」分组恒在最后。
+- **标签来源**：`readMetadata` 只能拿到 歌名/歌手/专辑/时长/码率，**没有作曲人(TCOM)与年份(TDRC/TYER)**。
+  因此新增原生模块 `TagModule`（`MediaMetadataRetriever` 实现，支持 `content://`），扫描时与 `readMetadata` 并发补标签，
+  写入 `MusicInfoLocal.meta.{composer,year,genre,track,disc}`。缺失时优雅降级为「未知作曲人 / 未知年份」，
+  并在维度页顶部提示当前构建不支持标签。
+- **注意**：已有列表项在旧版本里没有这两个字段，升级后需要点一次「重新扫描」才能补齐分组。
+
+代码位置（新增）：
+| 文件 | 说明 |
+| --- | --- |
+| `src/screens/Home/Views/LocalMusic/index.tsx` | 本地曲库页：维度切换、分组列表、组内列表、分页、播放 |
+| `src/core/local/group.ts` | 纯函数：四维度分组、排序、分页（可单测） |
+| `src/utils/localTags.ts` | `TagModule` 的 JS 桥，缺模块时退化为全 null |
+| `android/.../local/TagModule.java`、`TagPackage.java` | 原生标签模块 |
+| `src/config/constant.ts` | `NAV_MENUS` 新增 `nav_local` |
+
+代码位置：
+
+| 文件 | 说明 |
+| --- | --- |
+| `src/core/local/index.ts` | 本地音乐库：扫描、元数据、Mirror 到 `local` 列表、文件夹选择、自动扫描 |
+| `src/utils/localMediaMetadata.ts` | 递归扫描文件夹、音频类型识别（mimeType + 扩展名兜底） |
+| `src/core/voice/index.ts` | 语音指令分发、状态上报、提示开关 |
+| `src/screens/Home/Views/Setting/settings/List/LocalMusic.tsx` | 设置项 UI |
+| `src/config/constant.ts` | `LOCAL_LIST_ID`、默认页面 |
+| `src/config/defaultSetting.ts` / `src/types/app_setting.d.ts` | 新增设置项 |
+| `android/.../voice/*.java` | 10 个原生类 |
+| `android/app/src/main/AndroidManifest.xml` | BYD 权限、组件、intent-filter |
+
+---
+
+## 三、编译
+
+> 4 个 `react-native-*` 依赖是 lx-music 自己的 fork，已随仓库放在 `vendor/` 下，
+> `package.json` 里用 `file:./vendor/<pkg>` 引用，**不需要访问 GitHub**，任何机器都能装。
+
+### 环境要求
+
+| 项 | 版本 |
+| --- | --- |
+| Node.js | 22（>=18 即可） |
+| JDK | 17 |
+| Android SDK | build-tools 34.0.0 / 35.0.0、platform android-36 |
+| NDK | 26.1.10909125 |
+| CMake | 3.22.1 |
+
+### 本地编译（Windows 注意事项）
+
+```bash
+npm install --legacy-peer-deps --install-links   # --install-links：file: 依赖复制而不是软链
+cd android
+# release 用仓库自带的 android/app/debug.keystore 签名（RN 模板自带，可直接安装）
+./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+# 产物：android/app/build/outputs/apk/release/*arm64-v8a.apk
+```
+
+Windows 上如果工程路径含中文（例如 `C:\Users\xxx\Desktop\音乐播放器`），会踩两个坑：
+
+1. Gradle 调 node 时中文路径按 ANSI 传参变乱码 → `native_modules.gradle` 里的
+   `Runtime.getRuntime().exec(...)` 需改成 `ProcessBuilder`（本仓库的 CI 是 Linux，无此问题）。
+2. Kotlin / Hermes 不支持非 ASCII 路径 → 用 `mklink /J` 或 `New-Item -ItemType Junction`
+   在纯英文路径下建一个联接指向工程，再在联接路径里编译。
+
+另有沙箱/CI 差异：若运行环境禁止 Node 派生子进程（Metro 的 `jest-worker` 会 `spawn EPERM`），
+改为「先在 Gradle 外单进程打包 JS」再让 Gradle 复用：
+
+```bash
+node node_modules/@react-native-community/cli/build/bin.js bundle \
+  --platform android --dev false --entry-file index.js \
+  --bundle-output android/app/src/main/assets/index.android.bundle \
+  --assets-dest android/app/src/main/res --max-workers 1
+# 然后给 @react-native/gradle-plugin 的 BundleHermesCTask 打 skip 补丁，再：
+./gradlew assembleRelease -Drn.skipBundle=1 ...
+```
+
+正常环境（含 GitHub Actions）**不需要**这两步，直接 `assembleRelease` 即可。
+
+### 用 GitHub Actions 编译（推荐，零本地环境）
+
+仓库已带 `.github/workflows/build-android.yml`，Ubuntu 上自动装 SDK/NDK、装依赖、
+跑 `assembleRelease` 并上传 APK。完整操作步骤：
+
+```bash
+# 1) 在本目录初始化并推到自己的 GitHub 仓库（.git 已被删除，需新建）
+git init
+git add .
+git commit -m "feat: BYD car head unit adaptation + local music first"
+git branch -M main
+git remote add origin https://github.com/<你的用户名>/<仓库名>.git
+git push -u origin main
+```
+
+2) 打开仓库页面 → **Actions** 标签页（首次会提示启用）→ 左侧选
+「Build Android APK (BYD 车机 / arm64)」→ 右侧 **Run workflow**：
+
+| 输入 | 说明 |
+| --- | --- |
+| `appId` | 默认 `com.netease.cloudmusic.iot`（与参考 APK 同包名）；想用 `cn.toside.music.mobile` 就改这里 |
+| `arch` | 默认 `arm64-v8a`（车机基本只有这个）；模拟器可用 `x86_64` |
+
+3) 约 15–25 分钟后，进入这次 run 页面 → 底部 **Artifacts** 下载 `lx-music-byd-arm64-v8a.zip`，
+解压得到 `app-arm64-v8a-release.apk`，拷进 U 盘装到车机。
+
+4) 其它触发方式：打 `v*` 标签（`git tag v1.9.4-byd && git push --tags`）会自动构建。
+
+5) 换正式签名（可选）：`Settings → Secrets and variables → Actions` 添加
+`KEYSTORE_BASE64`/`KEYSTORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD`，并在
+`android/app/build.gradle` 的 `signingConfigs` 里读取；不配置时用内置 debug 证书，产物同样可安装。
+
+### 伪装包名
+
+部分车机按包名做语音白名单（参考 APK 用的就是 `com.netease.cloudmusic.iot`）。
+本移植**默认已伪装**成该包名（`android/app/build.gradle` 的 `applicationId` 默认值），
+临时改用其它包名：
+
+```bash
+./gradlew assembleRelease -PappId=cn.toside.music.mobile
+```
+
+CI 里对应工作流的 `appId` 输入框。注意：换包名后可与参考 APK 共存，语音白名单是否生效取决于车机固件；
+`FileProvider` 的 authority 仍是 `cn.toside.music.mobile.provider`（与包名无关，不影响安装与分享）。
+
+---
+
+## 四、安装与使用（比亚迪车机）
+
+1. 把 `*-arm64-v8a.apk` 拷到 U 盘，插车机 → 用文件管理器安装（需允许「未知来源」）。
+2. 首次启动：`设置 → 列表设置 → 本地音乐 → 选择文件夹`，选中音乐所在目录（SAF 授权，重启后仍然有效）。
+3. 扫描完成后回到「我的列表 → 本地音乐」，即整个曲库；点歌即播放，支持后台/歌词/封面。
+4. 语音：直接说「播放 xxx」「我想听 xxx」「播放收藏」等，车机语音会把指令广播给本应用。
+
+---
+
+## 五、已知限制
+
+- 参考 APK 的 JS 侧（Hermes 字节码）无法完整反编译，本移植的 JS 桥是**按原生代码语义重写**的，
+  行为对齐但不等价于逐行还原。
+- `eq`、`lanImport` 两个非 BYD 模块未移植。
+- 语音点歌依赖在线搜索源（`设置 → 搜索 → 默认音源`），本地音乐播放不依赖网络。
+- 本地音乐以「文件夹镜像」方式管理：在 `local` 列表里手动增删的歌曲，下次扫描会被覆盖。

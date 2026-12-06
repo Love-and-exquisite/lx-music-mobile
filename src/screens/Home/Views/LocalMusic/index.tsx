@@ -1,0 +1,405 @@
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { FlatList, TouchableOpacity, View, type ListRenderItem } from 'react-native'
+
+import { getListMusics, setTempList } from '@/core/list'
+import { playList } from '@/core/player/player'
+import { rescanLocalMusic, selectLocalMusicFolder } from '@/core/local'
+import {
+  buildGroups,
+  GROUP_DIMENSIONS,
+  GROUP_PAGE_SIZE,
+  GROUP_SONG_PAGE_SIZE,
+  paginate,
+  type GroupDimension,
+  type MusicGroup,
+} from '@/core/local/group'
+import { LOCAL_LIST_ID, LIST_IDS } from '@/config/constant'
+import { useListFetching } from '@/store/list/hook'
+import { useTheme } from '@/store/theme/hook'
+import { useI18n, type Message } from '@/lang'
+import { createStyle, toast } from '@/utils/tools'
+import { log } from '@/utils/log'
+import { scaleSizeH } from '@/utils/pixelRatio'
+import Text from '@/components/common/Text'
+import { Icon } from '@/components/common/Icon'
+import Loading from '@/components/common/Loading'
+import { isExtraTagSupported } from '@/utils/localTags'
+
+const GROUP_ITEM_HEIGHT = scaleSizeH(58)
+const SONG_ITEM_HEIGHT = scaleSizeH(52)
+
+const DIMENSION_LABEL_KEY: Record<GroupDimension, keyof Message> = {
+  artist: 'local_music_group_artist',
+  composer: 'local_music_group_composer',
+  album: 'local_music_group_album',
+  year: 'local_music_group_year',
+}
+const UNKNOWN_LABEL_KEY: Record<GroupDimension, keyof Message> = {
+  artist: 'local_music_unknown_artist',
+  composer: 'local_music_unknown_composer',
+  album: 'local_music_unknown_album',
+  year: 'local_music_unknown_year',
+}
+
+/** 加载本地音乐列表，列表被扫描覆盖时自动刷新 */
+const useLocalMusics = () => {
+  const [musics, setMusics] = useState<LX.Music.MusicInfoLocal[]>([])
+
+  useEffect(() => {
+    let isUnmounted = false
+    const load = () => {
+      void getListMusics(LOCAL_LIST_ID).then((list) => {
+        if (isUnmounted) return
+        setMusics(list as LX.Music.MusicInfoLocal[])
+      })
+    }
+    const handleMusicUpdate = (ids: string[]) => {
+      if (ids.includes(LOCAL_LIST_ID)) load()
+    }
+    const handleFetching = () => { load() }
+
+    global.app_event.on('myListMusicUpdate', handleMusicUpdate)
+    global.state_event.on('fetchingListStatusUpdated', handleFetching)
+    load()
+
+    return () => {
+      isUnmounted = true
+      global.app_event.off('myListMusicUpdate', handleMusicUpdate)
+      global.state_event.off('fetchingListStatusUpdated', handleFetching)
+    }
+  }, [])
+
+  return musics
+}
+
+const GroupItem = memo(({ item, onPress }: {
+  item: MusicGroup
+  onPress: (item: MusicGroup) => void
+}) => {
+  const theme = useTheme()
+  const t = useI18n()
+
+  return (
+    <TouchableOpacity style={{ ...styles.item, height: GROUP_ITEM_HEIGHT }} onPress={() => { onPress(item) }}>
+      <View style={styles.itemContent}>
+        <Text size={14} numberOfLines={1}>{item.title}</Text>
+        <Text size={11} color={theme['c-350']} style={styles.itemDesc}>
+          {t('local_music_group_count', { count: item.musics.length })}
+        </Text>
+      </View>
+      <Icon name="chevron-right" size={13} color={theme['c-350']} />
+    </TouchableOpacity>
+  )
+})
+
+const SongItem = memo(({ item, index, onPress }: {
+  item: LX.Music.MusicInfoLocal
+  index: number
+  onPress: (index: number) => void
+}) => {
+  const theme = useTheme()
+
+  return (
+    <TouchableOpacity style={{ ...styles.item, height: SONG_ITEM_HEIGHT }} onPress={() => { onPress(index) }}>
+      <Text size={12} color={theme['c-350']} style={styles.songIndex}>{index + 1}</Text>
+      <View style={styles.itemContent}>
+        <Text size={14} numberOfLines={1}>{item.name}</Text>
+        <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>
+          {[item.singer, item.meta.albumName].filter(Boolean).join(' · ') || '-'}
+        </Text>
+      </View>
+      <Text size={11} color={theme['c-350']}>{item.interval ?? ''}</Text>
+    </TouchableOpacity>
+  )
+})
+
+const Pagination = memo(({ page, totalPages, onChange }: {
+  page: number
+  totalPages: number
+  onChange: (page: number) => void
+}) => {
+  const theme = useTheme()
+  const t = useI18n()
+  if (totalPages <= 1) return null
+
+  return (
+    <View style={styles.pagination}>
+      <TouchableOpacity
+        style={{ ...styles.pageBtn, opacity: page <= 1 ? 0.4 : 1 }}
+        disabled={page <= 1}
+        onPress={() => { onChange(page - 1) }}
+      >
+        <Text size={12} color={theme['c-primary-font']}>{t('local_music_page_prev')}</Text>
+      </TouchableOpacity>
+      <Text size={12} color={theme['c-350']}>{t('local_music_page_info', { page, total: totalPages })}</Text>
+      <TouchableOpacity
+        style={{ ...styles.pageBtn, opacity: page >= totalPages ? 0.4 : 1 }}
+        disabled={page >= totalPages}
+        onPress={() => { onChange(page + 1) }}
+      >
+        <Text size={12} color={theme['c-primary-font']}>{t('local_music_page_next')}</Text>
+      </TouchableOpacity>
+    </View>
+  )
+})
+
+export default () => {
+  const theme = useTheme()
+  const t = useI18n()
+  const musics = useLocalMusics()
+  const fetching = useListFetching(LOCAL_LIST_ID)
+
+  const [dimension, setDimension] = useState<GroupDimension>('artist')
+  const [groupPage, setGroupPage] = useState(1)
+  const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null)
+  const [songPage, setSongPage] = useState(1)
+
+  const groups = useMemo(() => buildGroups(musics, dimension, t(UNKNOWN_LABEL_KEY[dimension])), [musics, dimension, t])
+
+  // 切换维度时回到第一页并退出分组详情
+  useEffect(() => {
+    setGroupPage(1)
+    setActiveGroupKey(null)
+    setSongPage(1)
+  }, [dimension])
+
+  const activeGroup = useMemo(
+    () => groups.find(group => group.key === activeGroupKey) ?? null,
+    [groups, activeGroupKey],
+  )
+
+  const groupPageData = useMemo(() => paginate(groups, groupPage, GROUP_PAGE_SIZE), [groups, groupPage])
+  const songPageData = useMemo(
+    () => activeGroup ? paginate(activeGroup.musics, songPage, GROUP_SONG_PAGE_SIZE) : null,
+    [activeGroup, songPage],
+  )
+
+  const playGroup = useCallback(async(group: MusicGroup, index: number) => {
+    try {
+      const listId = `local_group_${group.key.replace(/\s+/g, '_')}`
+      await setTempList(listId, group.musics as unknown as LX.Music.MusicInfoOnline[])
+      await playList(LIST_IDS.TEMP, index)
+    } catch (err: any) {
+      log.error(err?.stack ?? String(err))
+      toast(global.i18n.t('local_music_play_failed'), 'long')
+    }
+  }, [])
+
+  const handleScan = useCallback(() => {
+    void rescanLocalMusic()
+  }, [])
+
+  const handleSelectFolder = useCallback(() => {
+    void selectLocalMusicFolder()
+  }, [])
+
+  const renderGroup = useCallback<ListRenderItem<MusicGroup>>(({ item }) => (
+    <GroupItem item={item} onPress={(group) => { setActiveGroupKey(group.key); setSongPage(1) }} />
+  ), [])
+
+  const renderSong = useCallback<ListRenderItem<LX.Music.MusicInfoLocal>>(({ item, index }) => (
+    <SongItem
+      item={item}
+      index={(songPageData ? (songPageData.page - 1) * GROUP_SONG_PAGE_SIZE : 0) + index}
+      onPress={(i) => { if (activeGroup) void playGroup(activeGroup, i) }}
+    />
+  ), [activeGroup, playGroup, songPageData])
+
+  const header = (
+    <View>
+      <View style={styles.toolbar}>
+        <View style={styles.toolbarTitle}>
+          <Icon name="sd-card" size={15} color={theme['c-primary-font']} />
+          <Text size={15} style={styles.toolbarTitleText}>{t('nav_local')}</Text>
+          <Text size={11} color={theme['c-350']} style={styles.toolbarCount}>
+            {t('local_music_total', { total: musics.length })}
+          </Text>
+        </View>
+        <View style={styles.toolbarActions}>
+          <TouchableOpacity style={styles.toolbarBtn} onPress={handleSelectFolder}>
+            <Icon name="add_folder" size={15} color={theme['c-primary-font']} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.toolbarBtn} onPress={handleScan}>
+            <Icon name="available_updates" size={15} color={theme['c-primary-font']} />
+          </TouchableOpacity>
+        </View>
+      </View>
+      <View style={styles.tabs}>
+        {GROUP_DIMENSIONS.map(item => (
+          <TouchableOpacity
+            key={item}
+            style={{ ...styles.tab, backgroundColor: item === dimension ? theme['c-primary-alpha-200'] : 'transparent' }}
+            onPress={() => { setDimension(item) }}
+          >
+            <Text size={12} color={item === dimension ? theme['c-primary-font'] : theme['c-font-label']}>
+              {t(DIMENSION_LABEL_KEY[item])}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {!isExtraTagSupported && (dimension === 'composer' || dimension === 'year')
+        ? <Text size={11} color={theme['c-350']} style={styles.tip}>{t('local_music_tag_unsupported_tip')}</Text>
+        : null}
+    </View>
+  )
+
+  if (!musics.length) {
+    return (
+      <View style={styles.container}>
+        {header}
+        {fetching
+          ? <Loading />
+          : <View style={styles.empty}>
+              <Text size={13} color={theme['c-350']}>{t('local_music_empty_tip')}</Text>
+              <TouchableOpacity style={styles.emptyBtn} onPress={handleSelectFolder}>
+                <Text size={13} color={theme['c-primary-font']}>{t('setting_local_music_select_folder')}</Text>
+              </TouchableOpacity>
+            </View>}
+      </View>
+    )
+  }
+
+  return (
+    <View style={styles.container}>
+      {header}
+      {activeGroup && songPageData
+        ? (
+          <View style={styles.container}>
+            <View style={styles.groupHeader}>
+              <TouchableOpacity style={styles.groupBack} onPress={() => { setActiveGroupKey(null) }}>
+                <Icon name="chevron-left" size={15} color={theme['c-primary-font']} />
+                <Text size={12} color={theme['c-primary-font']}>{t('local_music_back_to_groups')}</Text>
+              </TouchableOpacity>
+              <Text size={14} numberOfLines={1} style={styles.groupTitle}>{activeGroup.title}</Text>
+              <TouchableOpacity style={styles.playAllBtn} onPress={() => { void playGroup(activeGroup, 0) }}>
+                <Icon name="play-outline" size={13} color={theme['c-primary-font']} />
+                <Text size={12} color={theme['c-primary-font']} style={styles.playAllText}>{t('local_music_play_all')}</Text>
+              </TouchableOpacity>
+            </View>
+            <FlatList
+              data={songPageData.items}
+              renderItem={renderSong}
+              keyExtractor={(item) => item.id}
+              ListFooterComponent={<Pagination page={songPageData.page} totalPages={songPageData.totalPages} onChange={setSongPage} />}
+            />
+          </View>
+          )
+        : (
+          <FlatList
+            data={groupPageData.items}
+            renderItem={renderGroup}
+            keyExtractor={(item) => item.key}
+            ListFooterComponent={<Pagination page={groupPageData.page} totalPages={groupPageData.totalPages} onChange={setGroupPage} />}
+          />
+          )}
+    </View>
+  )
+}
+
+const styles = createStyle({
+  container: {
+    flex: 1,
+  },
+  toolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 16,
+    paddingRight: 10,
+    height: scaleSizeH(44),
+  },
+  toolbarTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  toolbarTitleText: {
+    marginLeft: 8,
+  },
+  toolbarCount: {
+    marginLeft: 8,
+  },
+  toolbarActions: {
+    flexDirection: 'row',
+  },
+  toolbarBtn: {
+    padding: 8,
+  },
+  tabs: {
+    flexDirection: 'row',
+    paddingLeft: 10,
+    paddingRight: 10,
+    paddingBottom: 6,
+  },
+  tab: {
+    paddingLeft: 12,
+    paddingRight: 12,
+    paddingTop: 6,
+    paddingBottom: 6,
+    borderRadius: 4,
+    marginRight: 8,
+  },
+  tip: {
+    paddingLeft: 16,
+    paddingBottom: 6,
+  },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 16,
+    paddingRight: 16,
+  },
+  itemContent: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  itemDesc: {
+    marginTop: 3,
+  },
+  songIndex: {
+    width: 28,
+  },
+  groupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 12,
+    paddingRight: 12,
+    height: scaleSizeH(40),
+  },
+  groupBack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  groupTitle: {
+    flex: 1,
+    marginLeft: 10,
+  },
+  playAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  playAllText: {
+    marginLeft: 4,
+  },
+  pagination: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 10,
+    paddingBottom: 20,
+  },
+  pageBtn: {
+    paddingLeft: 14,
+    paddingRight: 14,
+    paddingTop: 6,
+    paddingBottom: 6,
+  },
+  empty: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyBtn: {
+    marginTop: 14,
+    padding: 10,
+  },
+})
