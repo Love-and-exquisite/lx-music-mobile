@@ -66,3 +66,8 @@ buck-out/
 
 # testing
 /coverage
+
+# local build artefacts inside vendored packages
+vendor/**/android/build/
+vendor/**/ios/**/xcuserdata/
+
