@@ -58,18 +58,31 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      # ubuntu-latest 自带 Android SDK（/usr/local/lib/android/sdk），
+      # 不用 android-actions/setup-android（v3 在下载 index 时会出现 Azure 鉴权失败）
+      - name: Configure Android SDK (preinstalled)
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          if [ ! -d "$SDK" ]; then echo "Android SDK not found at $SDK"; exit 1; fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          ls "$SDK"
 
       - name: Install required SDK packages
         run: |
           set -e
           # async-storage 等库仍要求 build-tools 34.0.0；RN 0.73 需要 NDK 26.1 + CMake 3.22.1
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          installed="$(sdkmanager --list_installed 2>/dev/null || true)"
           for pkg in "build-tools;34.0.0" "platforms;android-34" "ndk;26.1.10909125" "cmake;3.22.1"; do
-            if ! sdkmanager --list_installed 2>/dev/null | grep -q "^${pkg%%;*};"; then
+            if echo "$installed" | grep -qF "$pkg"; then
+              echo "already installed: $pkg"
+            else
               echo "installing $pkg"
-              sdkmanager "$pkg" > /dev/null
+              sdkmanager "$pkg"
             fi
           done
           ls "$ANDROID_HOME/ndk"

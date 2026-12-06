@@ -206,7 +206,8 @@ git push -u origin main
 3) 约 15–25 分钟后，进入这次 run 页面 → 底部 **Artifacts** 下载 `lx-music-byd-arm64-v8a.zip`，
 解压得到 `app-arm64-v8a-release.apk`，拷进 U 盘装到车机。
 
-4) 其它触发方式：打 `v*` 标签（`git tag v1.9.4-byd && git push --tags`）会自动构建。
+4) **push 到 `main` 会自动构建**（工作流已配置 `push: branches: [main]`，改 `.md`/`docs/**` 不触发）；
+打 `v*` 标签（`git tag v1.9.4-byd && git push --tags`）也会自动构建。
 
 5) 换正式签名（可选）：`Settings → Secrets and variables → Actions` 添加
 `KEYSTORE_BASE64`/`KEYSTORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD`，并在
