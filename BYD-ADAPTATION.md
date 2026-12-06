@@ -203,8 +203,16 @@ git push -u origin main
 | `appId` | 默认 `com.netease.cloudmusic.iot`（与参考 APK 同包名）；想用 `cn.toside.music.mobile` 就改这里 |
 | `arch` | 默认 `arm64-v8a`（车机基本只有这个）；模拟器可用 `x86_64` |
 
-3) 约 15–25 分钟后，进入这次 run 页面 → 底部 **Artifacts** 下载 `lx-music-byd-arm64-v8a.zip`，
-解压得到 `app-arm64-v8a-release.apk`，拷进 U 盘装到车机。
+3) 约 10–25 分钟后，进入这次 run 页面 → 底部 **Artifacts** 下载 `lx-music-byd-arm64-v8a.zip`，
+解压得到：
+
+| 文件 | 用途 |
+| --- | --- |
+| `lx-music-mobile-v1.9.4-arm64-v8a.apk` | 车机用（arm64-v8a，13 MB） |
+| `lx-music-mobile-v1.9.4-universal.apk` | 包含全部 ABI 的通用包（27 MB，手机/模拟器调试用） |
+
+拷进 U 盘装到车机。当前 CI 产物已实测：`package=com.netease.cloudmusic.iot`、
+`versionName=1.9.4`、`versionCode=81003`、`minSdk=21`、`targetSdk=29`、debug 证书签名（可直接安装）。
 
 4) **push 到 `main` 会自动构建**（工作流已配置 `push: branches: [main]`，改 `.md`/`docs/**` 不触发）；
 打 `v*` 标签（`git tag v1.9.4-byd && git push --tags`）也会自动构建。
