@@ -223,7 +223,7 @@ git push -u origin main
 ```
 
 CI 里对应工作流的 `appId` 输入框。注意：换包名后可与参考 APK 共存，语音白名单是否生效取决于车机固件；
-`FileProvider` 的 authority 仍是 `cn.toside.music.mobile.provider`（与包名无关，不影响安装与分享）。
+`FileProvider` 与 `taskAffinity` 都已参数化：`AndroidManifest.xml` 里是 `android:authorities="${applicationId}.provider"`、`android:taskAffinity="${applicationId}.voicerelay"`，会随 applicationId 自动跟随，无需手工改。
 
 ---
 
