@@ -4,7 +4,7 @@ import { updateSetting } from '@/core/common'
 import listState from '@/store/list/state'
 import settingState from '@/store/setting/state'
 import { scanAudioFiles, type MusicMetadataFull } from '@/utils/localMediaMetadata'
-import { readFullMetadata, type LocalExtraTags } from '@/utils/localTags'
+import { fileNameFromPath, isInvalidMusicName, readFullMetadata, type LocalExtraTags } from '@/utils/localTags'
 import { selectManagedFolder, type FileType } from '@/utils/fs'
 import { formatPlayTime2 } from '@/utils'
 import { getData, saveData } from '@/plugins/storage'
@@ -13,7 +13,11 @@ import { toast } from '@/utils/tools'
 import { resetLocalScanProgress, setLocalScanProgress } from './progress'
 
 const LOCAL_MUSIC_INITED_KEY = '@local_music_inited'
-const LOCAL_MUSIC_CACHE_KEY = '@local_music_meta_cache'
+/**
+ * 缓存版本号：
+ * v1 存过一批「歌名是 SAF 文档 ID」的错误结果，升级时必须换 key 让旧缓存失效。
+ */
+const LOCAL_MUSIC_CACHE_KEY = '@local_music_meta_cache_v2'
 
 /** 读取标签的并发数：车机 CPU 性能有限，太高反而更慢 */
 const READ_CONCURRENCY = 6
@@ -44,9 +48,13 @@ export const buildLocalMusicInfo = (
   metadata: MusicMetadataFull,
   tags?: LocalExtraTags,
 ): LX.Music.MusicInfoLocal => {
+  const fileName = fileNameFromPath(filePath)
+  const dotIndex = fileName.lastIndexOf('.')
+  const fallbackName = dotIndex > 0 ? fileName.substring(0, dotIndex) : fileName
   return {
     id: filePath,
-    name: metadata.name,
+    // 极端情况下标签里的歌名可能是 SAF 文档 ID，这时用文件名兜底
+    name: isInvalidMusicName(metadata.name) ? fallbackName : metadata.name,
     singer: metadata.singer,
     source: 'local',
     interval: formatPlayTime2(metadata.interval),
@@ -67,7 +75,7 @@ export const buildLocalMusicInfo = (
 }
 
 const buildLocalMusicInfoByFilePath = (filePath: string): LX.Music.MusicInfoLocal => {
-  const name = filePath.split(/[\\/]/).pop() ?? filePath
+  const name = fileNameFromPath(filePath)
   const index = name.lastIndexOf('.')
   return {
     id: filePath,
@@ -159,7 +167,8 @@ const readMusicInfos = async(files: FileType[], cache: MetaCache) => {
       const mtime = file.lastModified ?? 0
       const size = file.size ?? 0
       const cached = cache[file.path]
-      if (cached && cached.m === mtime && cached.s === size) {
+      // 缓存里若是「primary:Music/xxx」这类无效歌名则视为未命中，重新读取
+      if (cached && cached.m === mtime && cached.s === size && !isInvalidMusicName(cached.music.name)) {
         musics.set(file.path, cached.music)
       } else {
         const { info, tags } = await readFullMetadata(file.path)

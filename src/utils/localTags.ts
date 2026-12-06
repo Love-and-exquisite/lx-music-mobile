@@ -74,16 +74,49 @@ export const getExtraTags = async(path: string): Promise<LocalExtraTags> => {
   }
 }
 
+const safeDecode = (value: string): string => {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+/**
+ * 从路径里取文件名
+ *
+ * SAF 的 content:// 路径形如
+ * `content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fsong.mp3`，
+ * 直接按 `/` 切会得到 `primary%3AMusic%2Fsong.mp3` 这种文档 ID，
+ * 所以先解码再按 `/` 切，最后去掉 `primary:` 这类卷前缀。
+ */
+export const fileNameFromPath = (path: string): string => {
+  const decoded = safeDecode(path.split('?')[0])
+  const base = decoded.split(/[\\/]/).pop() ?? decoded
+  const index = base.lastIndexOf(':')
+  return index >= 0 ? base.substring(index + 1) : base
+}
+
 const extOf = (path: string): string => {
-  const name = path.split(/[\\/]/).pop() ?? path
+  const name = fileNameFromPath(path)
   const index = name.lastIndexOf('.')
   return index > 0 ? name.substring(index + 1).toLowerCase() : ''
 }
 
 const nameOf = (path: string): string => {
-  const name = path.split(/[\\/]/).pop() ?? path
+  const name = fileNameFromPath(path)
   const index = name.lastIndexOf('.')
   return index > 0 ? name.substring(0, index) : name
+}
+
+/** 判断从路径/原生拿到的名字是否是 SAF 文档 ID 这类无效名字 */
+export const isInvalidMusicName = (name: string | null | undefined): boolean => {
+  const value = (name ?? '').trim()
+  if (!value) return true
+  if (value == 'document' || value == 'tree') return true
+  if (/%[0-9a-f]{2}/i.test(value)) return true
+  // primary:Music/song、home:xxx 这类 SAF 文档 ID（卷名:相对路径）
+  return /^(primary|home|sdcard\d?|usb\d?|external_storage|internal_storage|emulated):/i.test(value)
 }
 
 export interface LocalFullMetadata {
@@ -110,28 +143,54 @@ const buildInfoFromAllTags = (path: string, tags: AllTagsResult): MusicMetadataF
   } as unknown as MusicMetadataFull
 }
 
+const mergeTags = (native: LocalExtraTags, fallback: LocalExtraTags): LocalExtraTags => ({
+  composer: native.composer ?? fallback.composer,
+  year: native.year ?? fallback.year,
+  genre: native.genre ?? fallback.genre,
+  track: native.track ?? fallback.track,
+  disc: native.disc ?? fallback.disc,
+  albumArtist: native.albumArtist ?? fallback.albumArtist,
+})
+
+/**
+ * 原生一次性读取的结果是否可信。
+ *
+ * MediaMetadataRetriever 对部分容器/损坏文件会返回全空：这时 name 只能由文件名兜底、
+ * interval 为 0，用它入库会把歌名显示成 SAF 文档 ID（`primary:Music/xxx`）。
+ * 这种情况必须回退到 jaudiotagger 的 readMetadata 再读一次。
+ */
+const isTrustedInfo = (info: MusicMetadataFull | null): boolean => {
+  if (!info) return false
+  if (isInvalidMusicName(info.name)) return false
+  return (info.interval ?? 0) > 0
+}
+
 /**
  * 读取一首本地歌的「基础信息 + 扩展标签」。
  *
- * 优先用原生 getAllTags 一次读完（打开文件一次），没有该接口时退回两次调用。
+ * 优先用原生 getAllTags 一次读完（打开文件一次）；结果不可信或没有该接口时，
+ * 退回 readMetadata + getExtraTags 两次调用。
  * 永远不会抛异常：基础信息读不到时 info 为 null，由调用方用文件名占位。
  */
 export const readFullMetadata = async(path: string): Promise<LocalFullMetadata> => {
+  let nativeInfo: MusicMetadataFull | null = null
+  let nativeTags: LocalExtraTags | null = null
+
   if (tagModule?.getAllTags) {
     try {
       const result = await tagModule.getAllTags(path)
       if (result) {
-        return {
-          info: buildInfoFromAllTags(path, result),
-          tags: {
-            composer: normalize(result.composer),
-            year: normalize(result.year),
-            genre: normalize(result.genre),
-            track: normalize(result.track),
-            disc: normalize(result.disc),
-            albumArtist: normalize(result.albumArtist),
-          },
-          singleCall: true,
+        nativeInfo = buildInfoFromAllTags(path, result)
+        nativeTags = {
+          composer: normalize(result.composer),
+          year: normalize(result.year),
+          genre: normalize(result.genre),
+          track: normalize(result.track),
+          disc: normalize(result.disc),
+          albumArtist: normalize(result.albumArtist),
+        }
+        if (isTrustedInfo(nativeInfo)) {
+          return { info: nativeInfo, tags: nativeTags, singleCall: true }
         }
       }
     } catch {
@@ -139,9 +198,13 @@ export const readFullMetadata = async(path: string): Promise<LocalFullMetadata> 
     }
   }
 
-  const [info, tags] = await Promise.all([
+  const [fallbackInfo, fallbackTags] = await Promise.all([
     readMetadata(path).catch(() => null),
     getExtraTags(path),
   ])
-  return { info, tags, singleCall: false }
+  return {
+    info: fallbackInfo ?? nativeInfo,
+    tags: nativeTags ? mergeTags(nativeTags, fallbackTags) : fallbackTags,
+    singleCall: false,
+  }
 }

@@ -103,6 +103,10 @@ APK 里 `UtilsModule.getLowBeamState(Promise)` 通过**反射**访问
 - **进度显示**：扫描开始后，本地曲库页顶部显示进度面板 ——
   扫描阶段显示「正在扫描文件夹，已发现 N 首（M 个目录）」与当前目录；
   读取阶段显示「正在读取音乐信息 done / total」+ 进度条 + 失败数量。
+- **歌名兜底**：SAF 的 `content://` 路径里文件标识是 `primary:Music/xxx.mp3` 这种文档 ID，
+  直接取路径尾段会把歌名显示成 `primary…` 长串。现在统一走 `fileNameFromPath`（先 URL 解码再取文件名、去掉卷前缀），
+  且 `getAllTags` 结果里若歌名为空/非法、时长为 0（`MediaMetadataRetriever` 对部分文件会返回全空），
+  会自动回退到 `readMetadata`（jaudiotagger）重新读取，不会再用文件名占位污染列表。
 
 ### 本地曲库（按艺人 / 作曲人 / 专辑 / 发布时间分组 + 分页）
 
