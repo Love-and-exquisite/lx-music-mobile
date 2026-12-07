@@ -38,6 +38,13 @@ public class VoiceRegistrar {
         packageName + "/com.guichaguri.trackplayer.service.MusicService");
 
       context.sendBroadcast(intent);
+      try {
+        // 有些车机固件把 FUNCTION_UPDATE 的接收器装在别的应用里，补发一次不指定包名的广播
+        Intent global = new Intent(intent);
+        global.setPackage(null);
+        context.sendBroadcast(global);
+      } catch (Exception ignored) {
+      }
       Log.i(TAG, "registered: " + packageName);
       VoiceDiagnostics.recordRegister(context);
     } catch (Exception e) {

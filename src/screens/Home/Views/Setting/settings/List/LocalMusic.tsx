@@ -14,6 +14,7 @@ import {
   isVoiceSupported,
   reregisterVoice,
   setVoiceTipEnabled,
+  testVoiceCommand,
   type VoiceDiagnostics,
 } from '@/core/voice'
 import { useTheme } from '@/store/theme/hook'
@@ -57,6 +58,10 @@ export default memo(() => {
     reregisterVoice()
     setTimeout(() => { void refreshDiag() }, 300)
   }
+  const handleTestCommand = () => {
+    testVoiceCommand()
+    setTimeout(() => { void refreshDiag() }, 500)
+  }
   const handleRefreshDiag = () => {
     void refreshDiag()
   }
@@ -91,6 +96,7 @@ export default memo(() => {
                 <View style={styles.buttonRow}>
                   <Button onPress={handleReregister}>{t('setting_voice_diag_register_btn')}</Button>
                   <Button onPress={handleRefreshDiag}>{t('setting_voice_diag_refresh')}</Button>
+                  <Button onPress={handleTestCommand}>{t('setting_voice_diag_test')}</Button>
                 </View>
                 <View style={styles.diagRow}>
                   <Text size={12} color={theme['c-font-label']}>
@@ -113,6 +119,15 @@ export default memo(() => {
                       ? (
                           <Text size={10} color={theme['c-350']} numberOfLines={8} style={styles.diagLine}>
                             {t('setting_voice_diag_targets')}: {diag.targets}
+                          </Text>
+                        )
+                      : null
+                  }
+                  {
+                    diag?.probes
+                      ? (
+                          <Text size={10} color={theme['c-350']} numberOfLines={10} style={styles.diagLine}>
+                            {t('setting_voice_diag_probes')}: {diag.probes}
                           </Text>
                         )
                       : null

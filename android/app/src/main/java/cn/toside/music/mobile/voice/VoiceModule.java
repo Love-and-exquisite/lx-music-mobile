@@ -1,5 +1,7 @@
 package cn.toside.music.mobile.voice;
 
+import android.content.Intent;
+
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
@@ -57,6 +59,19 @@ public class VoiceModule extends ReactContextBaseJavaModule {
     VoiceStateReporter.report(getContext(), playing, title, artist);
   }
 
+  /** 往自己发一条 MEDIA_BUTTON，用于验证「广播 -> 接收器 -> JS」链路是否通。 */
+  @ReactMethod
+  public void testCommand() {
+    try {
+      ReactApplicationContext ctx = getContext();
+      Intent intent = new Intent(Intent.ACTION_MEDIA_BUTTON);
+      intent.setPackage(ctx.getPackageName());
+      intent.putExtra("EXTRA", "toggle");
+      ctx.sendBroadcast(intent);
+    } catch (Exception ignored) {
+    }
+  }
+
   /** 语音链路诊断信息，供设置页展示。 */
   @ReactMethod
   public void getDiagnostics(Promise promise) {
@@ -69,6 +84,7 @@ public class VoiceModule extends ReactContextBaseJavaModule {
       map.putString("lastExtras", VoiceDiagnostics.getLastExtras(ctx));
       map.putString("log", VoiceDiagnostics.readLog(ctx, 4000));
       map.putString("targets", VoiceDiagnostics.describeTargets(ctx));
+      map.putString("probes", VoiceProbe.describe(ctx));
       promise.resolve(map);
     } catch (Exception e) {
       promise.reject(e);

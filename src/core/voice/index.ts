@@ -36,6 +36,7 @@ interface VoiceNativeModule {
   reregisterVoice: () => void
   reportState: (playing: boolean, title: string, artist: string) => void
   getDiagnostics?: () => Promise<VoiceDiagnostics>
+  testCommand?: () => void
 }
 
 export interface VoiceDiagnostics {
@@ -45,6 +46,7 @@ export interface VoiceDiagnostics {
   lastExtras?: string
   log?: string
   targets?: string
+  probes?: string
 }
 
 const nativeVoice: VoiceNativeModule | undefined = NativeModules.VoiceModule
@@ -333,8 +335,7 @@ export const reregisterVoice = () => {
 }
 
 /** 读取原生侧的语音链路诊断信息（注册时间 / 最近收到的广播 / 滚动日志）。 */
-export const getVoiceDiagnostics = async(): Promise<VoiceDiagnostics | null> => {
-  if (!nativeVoice?.getDiagnostics) return null
+export const getVoiceDiagnostics = async(): Promise<VoiceDiagnostics | null> => {  if (!nativeVoice?.getDiagnostics) return null
   try {
     return await nativeVoice.getDiagnostics()
   } catch (err: any) {
@@ -343,7 +344,18 @@ export const getVoiceDiagnostics = async(): Promise<VoiceDiagnostics | null> => 
   }
 }
 
-export const setVoiceTipEnabled = (enabled: boolean) => {  if (!nativeVoice) return
+/** 往自己发一条 MEDIA_BUTTON，验证「车机广播 -> 接收器 -> JS」链路是否通。 */
+export const testVoiceCommand = () => {
+  if (!nativeVoice?.testCommand) return
+  try {
+    nativeVoice.testCommand()
+  } catch (err: any) {
+    log.error('testCommand error: ' + (err?.message ?? String(err)))
+  }
+}
+
+export const setVoiceTipEnabled = (enabled: boolean) => {
+  if (!nativeVoice) return
   try {
     nativeVoice.setTipEnabled(enabled)
   } catch (err: any) {
