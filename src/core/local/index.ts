@@ -1,5 +1,5 @@
 import { LOCAL_LIST_ID } from '@/config/constant'
-import { createList, overwriteListMusics, setActiveList, setFetchingListStatus } from '@/core/list'
+import { createList, getListMusics, overwriteListMusics, setActiveList, setFetchingListStatus } from '@/core/list'
 import { updateSetting } from '@/core/common'
 import listState from '@/store/list/state'
 import settingState from '@/store/setting/state'
@@ -124,6 +124,31 @@ export const ensureLocalList = async() => {
     position: 0,
   })
   return getLocalListInfo()
+}
+
+/**
+ * 修正列表里已存在的无效歌名
+ *
+ * 旧版本把 SAF 文档 ID（`primary:Music/xxx.mp3`）当成歌名写进了列表并持久化，
+ * 打开播放器时列表直接从存储里读，会先显示这些长串，等自动扫描跑完才被覆盖。
+ * 这里在启动时先就地修正一遍，避免"打开先看到 primary…，过一会儿才正常"。
+ */
+export const sanitizeLocalMusicNames = async() => {
+  if (!getLocalListInfo()) return
+  const musics = await getListMusics(LOCAL_LIST_ID) as LX.Music.MusicInfoLocal[]
+  if (!musics.length) return
+  let changed = false
+  const next = musics.map((music) => {
+    if (!isInvalidMusicName(music.name)) return music
+    changed = true
+    const fileName = fileNameFromPath(music.meta?.filePath ?? music.id)
+    const dotIndex = fileName.lastIndexOf('.')
+    return {
+      ...music,
+      name: dotIndex > 0 ? fileName.substring(0, dotIndex) : fileName,
+    }
+  })
+  if (changed) await overwriteListMusics(LOCAL_LIST_ID, next)
 }
 
 let lastScanProgressAt = 0
@@ -286,6 +311,8 @@ export const rescanLocalMusic = async(isSilent: boolean = false) => {
 export const initLocalMusic = async() => {
   try {
     await ensureLocalList()
+    // 先把旧版本存下来的无效歌名（primary:… 这类文档 ID）就地修正
+    await sanitizeLocalMusicNames()
     // 首次启动时默认选中"本地音乐"列表（之后记住用户的选择）
     const inited = await getData<string>(LOCAL_MUSIC_INITED_KEY)
     if (!inited) {
