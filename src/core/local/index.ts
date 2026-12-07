@@ -285,7 +285,7 @@ export const scanLocalMusic = async(folder: string, isSilent: boolean = false) =
     resetLocalScanProgress()
     setFetchingListStatus(LOCAL_LIST_ID, false)
     // 记录扫描成功的时间，冷启动时据此跳过不必要的重复扫描
-    if (success) saveData(LOCAL_MUSIC_LAST_SCAN_KEY, Date.now())
+    if (success) void saveData(LOCAL_MUSIC_LAST_SCAN_KEY, Date.now())
   }
 }
 
