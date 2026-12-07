@@ -1,5 +1,9 @@
 package cn.toside.music.mobile;
 
+import android.content.IntentFilter;
+import android.os.Handler;
+import android.os.Looper;
+
 import com.facebook.react.PackageList;
 import com.facebook.react.flipper.ReactNativeFlipper;
 import com.reactnativenavigation.NavigationApplication;
@@ -16,6 +20,8 @@ import cn.toside.music.mobile.local.TagPackage;
 import cn.toside.music.mobile.userApi.UserApiPackage;
 import cn.toside.music.mobile.utils.UtilsPackage;
 import cn.toside.music.mobile.voice.VoicePackage;
+import cn.toside.music.mobile.voice.VoiceRegistrar;
+import cn.toside.music.mobile.voice.VoiceWakeReceiver;
 
 public class MainApplication extends NavigationApplication {
 
@@ -66,6 +72,25 @@ public class MainApplication extends NavigationApplication {
   @Override
   public void onCreate() {
     super.onCreate();
+
+    // 与参考 APK 一致：进程一启动就向车机语音注册，并在屏幕点亮/解锁时重新注册，
+    // 之后每 5 分钟再注册一次（车机语音侧会清理过期注册）。
+    VoiceRegistrar.register(this);
+    try {
+      IntentFilter wakeFilter = new IntentFilter();
+      wakeFilter.addAction("android.intent.action.SCREEN_ON");
+      wakeFilter.addAction("android.intent.action.USER_PRESENT");
+      registerReceiver(new VoiceWakeReceiver(), wakeFilter);
+    } catch (Exception ignored) {
+    }
+    Handler handler = new Handler(Looper.getMainLooper());
+    handler.postDelayed(new Runnable() {
+      @Override
+      public void run() {
+        VoiceRegistrar.register(MainApplication.this);
+        handler.postDelayed(this, 300000L);
+      }
+    }, 300000L);
 
     if (BuildConfig.IS_NEW_ARCHITECTURE_ENABLED) {
       // If you opted-in for the New Architecture, we load the native entry point for this app.

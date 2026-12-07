@@ -100,6 +100,8 @@ public class VoiceReceiver extends BroadcastReceiver {
       }
     }
 
+    VoiceDiagnostics.recordAction(context, action, summarizeExtras(extras));
+
     if (VoiceSettings.isTipEnabled(context)) {
       showToast(context, "语音指令已到: " + (action == null ? "(无action)" : action));
     }
@@ -295,6 +297,26 @@ public class VoiceReceiver extends BroadcastReceiver {
   private static String truncate(String value, int maxLength) {
     if (value.length() <= maxLength) return value;
     return value.substring(0, maxLength);
+  }
+
+  /** 把 extras 拼成一行诊断文本（跳过系统键，最多 300 字）。 */
+  private static String summarizeExtras(Bundle extras) {
+    if (extras == null) return "";
+    StringBuilder builder = new StringBuilder();
+    try {
+      for (String key : extras.keySet()) {
+        if (isSystemExtra(key)) continue;
+        Object raw = extras.get(key);
+        if (raw == null) continue;
+        if (builder.length() > 0) builder.append(", ");
+        builder.append(key).append('=').append(raw);
+        if (builder.length() > 300) break;
+      }
+    } catch (Exception e) {
+      Log.w(TAG, "summarizeExtras failed", e);
+      return "";
+    }
+    return truncate(builder.toString(), 300);
   }
 
   private static void showToast(final Context context, final String message) {

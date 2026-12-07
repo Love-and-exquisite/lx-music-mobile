@@ -39,6 +39,7 @@ public class VoiceRegistrar {
 
       context.sendBroadcast(intent);
       Log.i(TAG, "registered: " + packageName);
+      VoiceDiagnostics.recordRegister(context);
     } catch (Exception e) {
       Log.w(TAG, "register failed", e);
     }

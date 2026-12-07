@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.BYDAUTO_LIGHT_GET" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
       android:name=".MainApplication"
@@ -152,6 +153,16 @@
           <action android:name="com.byd.action.AUTOVOICE_PLAY_DOWNLOAD" />
           <action android:name="com.byd.action.AUTOVOICE_RECOMMEND" />
           <action android:name="com.byd.action.AUTOVOICE_JUMP_TO" />
+        </intent-filter>
+      </receiver>
+
+      <!-- BYD 车机语音: 开机 / 应用升级后立即注册，避免车机侧注册信息过期 -->
+      <receiver
+        android:name=".voice.VoiceBootReceiver"
+        android:exported="false">
+        <intent-filter>
+          <action android:name="android.intent.action.BOOT_COMPLETED" />
+          <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
         </intent-filter>
       </receiver>
 

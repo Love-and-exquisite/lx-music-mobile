@@ -67,6 +67,20 @@ APK 相比上游新增的 Java 包：`voice`（10 个类，BYD 语音适配）�
 | `com.byd.action.FUNCTION_UPDATE` | 注册为可控音乐应用（携带 `EXTRA_PACKAGE_NAME`/`EXTRA_APPLICATION_TYPE=MUSIC`/`ISCONTROL=true`/`EXTRA_SERVICE_NAME`） |
 | `com.byd.action.NOTIFY_AUTOVOICE_CURRENT_STATE` | 上报播放态（`EXTRA_PROGRAM_NAME` 歌名、`EXTRA_PROGRAM_TAGS` 歌手、`EXTRA_PALY_STATE` 恒为 1、`EXTRA_APPLICATION_TYPE` 恒为 1，拼写与取值均沿用原 APK 字节码） |
 
+**注册生命周期（与原 APK 对齐）**：
+
+| 时机 | 行为 |
+| --- | --- |
+| 进程启动（`MainApplication.onCreate`） | 立即发送 `FUNCTION_UPDATE` 注册 |
+| 屏幕点亮 / 解锁（`SCREEN_ON`、`USER_PRESENT`） | 动态注册的 `VoiceWakeReceiver` 重新注册 |
+| 每隔 5 分钟 | `Handler` 定时重新注册（车机侧会清理过期注册） |
+| 开机 / 应用升级（`BOOT_COMPLETED`、`MY_PACKAGE_REPLACED`） | `VoiceBootReceiver` 注册（本次额外补充，参考 APK 没有） |
+| 收到任意语音广播 | 重新注册一次 |
+
+> 只有注册被车机语音接受后，「打开音乐」「播放某某的歌」才会被派发到本应用；注册过期时车机会改播系统本地音乐并提示“网络不好”。
+
+**语音诊断**：设置 → 列表设置 → 车机语音，可看到「最近注册」「最近指令（action + 时间）」「最近 extras」和滚动日志（`files/voice.log`），并提供「重新注册」「刷新」按钮。车机仍报“网络不好”时，先手动打开本应用一次再试，然后把日志发给开发者判断是注册没送达、广播没到达、还是播放失败。
+
 ### 近光灯
 APK 里 `UtilsModule.getLowBeamState(Promise)` 通过**反射**访问
 `android.hardware.bydauto.light.BYDAutoLightDevice#getLightStatus(int)`（参数 `2`），

@@ -1,9 +1,11 @@
 package cn.toside.music.mobile.voice;
 
+import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
 import com.facebook.react.bridge.ReactMethod;
+import com.facebook.react.bridge.WritableMap;
 
 /**
  * JS 侧访问语音指令 / 设置的入口。
@@ -53,6 +55,23 @@ public class VoiceModule extends ReactContextBaseJavaModule {
   @ReactMethod
   public void reportState(boolean playing, String title, String artist) {
     VoiceStateReporter.report(getContext(), playing, title, artist);
+  }
+
+  /** 语音链路诊断信息，供设置页展示。 */
+  @ReactMethod
+  public void getDiagnostics(Promise promise) {
+    try {
+      ReactApplicationContext ctx = getContext();
+      WritableMap map = Arguments.createMap();
+      map.putString("lastRegister", VoiceDiagnostics.getLastRegister(ctx));
+      map.putString("lastAction", VoiceDiagnostics.getLastAction(ctx));
+      map.putString("lastActionAt", VoiceDiagnostics.getLastActionAt(ctx));
+      map.putString("lastExtras", VoiceDiagnostics.getLastExtras(ctx));
+      map.putString("log", VoiceDiagnostics.readLog(ctx, 4000));
+      promise.resolve(map);
+    } catch (Exception e) {
+      promise.reject(e);
+    }
   }
 
   private ReactApplicationContext getContext() {

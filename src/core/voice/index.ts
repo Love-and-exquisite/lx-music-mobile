@@ -35,6 +35,15 @@ interface VoiceNativeModule {
   setTipEnabled: (enabled: boolean) => void
   reregisterVoice: () => void
   reportState: (playing: boolean, title: string, artist: string) => void
+  getDiagnostics?: () => Promise<VoiceDiagnostics>
+}
+
+export interface VoiceDiagnostics {
+  lastRegister?: string
+  lastAction?: string
+  lastActionAt?: string
+  lastExtras?: string
+  log?: string
 }
 
 const nativeVoice: VoiceNativeModule | undefined = NativeModules.VoiceModule
@@ -312,8 +321,28 @@ export const initVoice = () => {
   reportState()
 }
 
-export const setVoiceTipEnabled = (enabled: boolean) => {
+/** 手动向车机语音助手重新注册（诊断用）。 */
+export const reregisterVoice = () => {
   if (!nativeVoice) return
+  try {
+    nativeVoice.reregisterVoice()
+  } catch (err: any) {
+    log.error('reregisterVoice error: ' + (err?.message ?? String(err)))
+  }
+}
+
+/** 读取原生侧的语音链路诊断信息（注册时间 / 最近收到的广播 / 滚动日志）。 */
+export const getVoiceDiagnostics = async(): Promise<VoiceDiagnostics | null> => {
+  if (!nativeVoice?.getDiagnostics) return null
+  try {
+    return await nativeVoice.getDiagnostics()
+  } catch (err: any) {
+    log.error('getDiagnostics error: ' + (err?.message ?? String(err)))
+    return null
+  }
+}
+
+export const setVoiceTipEnabled = (enabled: boolean) => {  if (!nativeVoice) return
   try {
     nativeVoice.setTipEnabled(enabled)
   } catch (err: any) {
