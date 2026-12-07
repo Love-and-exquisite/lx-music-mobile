@@ -326,6 +326,8 @@ export const rescanLocalMusic = async(isSilent: boolean = false) => {
 export const initLocalMusic = async() => {
   try {
     await ensureLocalList()
+    // 修歌名很轻（只是遍历内存里的列表），立刻做，避免首屏闪一下 primary 长串
+    void sanitizeLocalMusicNames()
   } catch (err: any) {
     log.error(err?.stack ?? String(err))
   }
@@ -336,9 +338,6 @@ export const initLocalMusic = async() => {
 
 const deferredLocalInit = async() => {
   try {
-    // 先把旧版本存下来的无效歌名（primary:… 这类文档 ID）就地修正
-    await sanitizeLocalMusicNames()
-
     // 首次启动时默认选中"本地音乐"列表（之后记住用户的选择）
     const inited = await getData<string>(LOCAL_MUSIC_INITED_KEY)
     if (!inited) {
