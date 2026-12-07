@@ -25,7 +25,7 @@ import { Icon } from '@/components/common/Icon'
 import Loading from '@/components/common/Loading'
 import { isExtraTagSupported } from '@/utils/localTags'
 
-const GROUP_ITEM_HEIGHT = scaleSizeH(58)
+const GROUP_ITEM_HEIGHT = scaleSizeH(66)
 const SONG_ITEM_HEIGHT = scaleSizeH(56)
 
 /** 曲库页签：音乐（按歌名排序的平铺列表）+ 四个分组维度 */
@@ -130,9 +130,12 @@ const GroupItem = memo(({ item, onPress }: {
 }) => {
   const theme = useTheme()
   const t = useI18n()
+  // 分组用组内第一首歌的封面：专辑维度就是专辑封面，艺人/作曲人维度就是该歌手/作曲人的代表封面
+  const artwork = useArtwork(item.musics[0]?.meta?.filePath)
 
   return (
     <TouchableOpacity style={{ ...styles.item, height: GROUP_ITEM_HEIGHT }} onPress={() => { onPress(item) }}>
+      <Cover uri={artwork} />
       <View style={styles.itemContent}>
         <Text size={14} numberOfLines={1}>{item.title}</Text>
         <Text size={11} color={theme['c-350']} style={styles.itemDesc}>

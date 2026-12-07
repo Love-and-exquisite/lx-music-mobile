@@ -1,11 +1,12 @@
 import { DeviceEventEmitter, NativeModules, type EmitterSubscription } from 'react-native'
-import { LIST_IDS } from '@/config/constant'
+import { LOCAL_LIST_ID, LIST_IDS } from '@/config/constant'
 import { play, pause, playNext, playPrev, playList, togglePlay } from '@/core/player/player'
-import { setTempList } from '@/core/list'
+import { getListMusics, setTempList } from '@/core/list'
 import { search } from '@/core/search/music'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import listState from '@/store/list/state'
+import musicSdk from '@/utils/musicSdk'
 import { log } from '@/utils/log'
 import { toast } from '@/utils/tools'
 
@@ -48,18 +49,116 @@ const subscriptions: EmitterSubscription[] = []
 const t = (key: string, params?: Record<string, string | number>) =>
   (global.i18n.t as unknown as (k: string, p?: any) => string)(key, params)
 
+const sleep = async(ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms) })
+
+const normalizeText = (value?: string | null) => (value ?? '').trim().toLowerCase()
+
+// 本地曲库缓存：车机语音有响应超时，本地检索必须是毫秒级，不能每次都去存储里读几千首
+const LOCAL_CACHE_TTL = 30 * 1000
+let localMusicsCache: LX.Music.MusicInfoLocal[] = []
+let localMusicsCacheTime = 0
+
+const getLocalMusics = async() => {
+  const now = Date.now()
+  if (localMusicsCacheTime && now - localMusicsCacheTime < LOCAL_CACHE_TTL) return localMusicsCache
+  localMusicsCache = (await getListMusics(LOCAL_LIST_ID)) as LX.Music.MusicInfoLocal[]
+  localMusicsCacheTime = now
+  return localMusicsCache
+}
+
+export const clearLocalMusicCache = () => {
+  localMusicsCacheTime = 0
+}
+
+/** 在本地曲库里按歌名 / 歌手模糊匹配 */
+const searchLocalMusics = async(keyword?: string | null, artist?: string | null) => {
+  const kw = normalizeText(keyword)
+  const ar = normalizeText(artist)
+  if (!kw && !ar) return []
+  let musics: LX.Music.MusicInfoLocal[] = []
+  try {
+    musics = await getLocalMusics()
+  } catch (err: any) {
+    log.warn('voice local search failed: ' + (err?.message ?? String(err)))
+    return []
+  }
+  return musics.filter((music) => {
+    const name = normalizeText(music.name)
+    const singer = normalizeText(music.singer)
+    if (ar && !singer.includes(ar)) return false
+    if (!kw) return true
+    return name.includes(kw) || singer.includes(kw)
+  })
+}
+
+/** 在线音源可能还没初始化完（启动时延后初始化），这里等它就绪再查 */
+const waitSourceReady = async(source: string, timeout = 6000) => {
+  if (source === 'all') return true
+  const start = Date.now()
+  while (Date.now() - start < timeout) {
+    if (musicSdk[source as keyof typeof musicSdk]) return true
+    await sleep(150)
+  }
+  return false
+}
+
+const searchOnline = async(text: string, source: string) => {
+  await waitSourceReady(source)
+  for (let i = 0; i < 2; i++) {
+    try {
+      const result = await search(text, 1, source as any)
+      if (result.length) return result
+    } catch (err: any) {
+      log.warn(`voice online search failed(${i}): ` + (err?.message ?? String(err)))
+    }
+    if (i === 0) await sleep(800)
+  }
+  return []
+}
+
+const playMusics = async(listId: string, list: LX.Music.MusicInfoLocal[]) => {
+  await setTempList(listId, list as unknown as LX.Music.MusicInfoOnline[])
+  await playList(LIST_IDS.TEMP, 0)
+}
+
 const handleSearchPlay = async(keyword?: string | null, artist?: string | null) => {
   const text = [keyword, artist].filter(v => !!v && v.trim().length > 0).join(' ').trim()
   if (!text) return
+
+  // 1) 本地优先：命中即播，车机语音不会因为等待网络而超时
+  const localList = await searchLocalMusics(keyword, artist)
+  if (localList.length) {
+    log.info(`voice play local: ${text} (${localList.length})`)
+    await playMusics(`voice_local_${Date.now()}`, localList)
+    return
+  }
+
+  // 2) 在线音源兜底
   const source = settingState.setting['search.temp_source'] ?? 'kw'
   log.info(`voice search play: ${text} (${source})`)
-  const result = await search(text, 1, source)
+  const result = await searchOnline(text, source)
   if (!result.length) {
     toast(t('voice_search_empty_tip', { name: text }), 'long')
     return
   }
   await setTempList(`voice_${Date.now()}`, result)
   await playList(LIST_IDS.TEMP, 0)
+}
+
+const handleOpenApp = async() => {
+  // 车机语音在「打开音乐」后期待马上有声音，否则会播报网络异常并切到系统本地音乐。
+  // 这里直接续播上次的歌曲；从没播过就播当前列表（默认本地曲库）第一首。
+  if (playerState.isPlay) return
+  if (playerState.musicInfo.id) {
+    void play()
+    return
+  }
+  const activeId = listState.activeListId ?? LOCAL_LIST_ID
+  try {
+    await playList(activeId, 0)
+  } catch (err: any) {
+    log.warn('voice open app play failed: ' + (err?.message ?? String(err)))
+  }
 }
 
 const handleContinuePlay = async() => {
@@ -115,7 +214,7 @@ export const handleVoiceCommand = async(command: VoiceCommand) => {
   try {
     switch (command.type) {
       case 'openApp':
-        // 应用已经在前台，无需处理
+        await handleOpenApp()
         break
       case 'searchPlay':
         await handleSearchPlay(command.keyword, command.artist)
@@ -136,6 +235,9 @@ export const handleVoiceCommand = async(command: VoiceCommand) => {
   } catch (err: any) {
     log.error(err?.stack ?? String(err))
     toast(t('voice_command_failed_tip'), 'long')
+  } finally {
+    // 车机语音会等应用回报播放状态，这里在动作完成后主动补报两次
+    reportStateSoon()
   }
 }
 
@@ -147,6 +249,17 @@ const reportState = () => {
   } catch (err: any) {
     log.error('reportVoiceState error: ' + (err?.message ?? String(err)))
   }
+}
+
+// 命令执行后补报：播放器状态变更事件有时比语音超时还晚
+// 本地曲库被扫描覆盖后，语音检索的缓存需要失效
+const handleListUpdate = (ids: string[]) => {
+  if (ids.includes(LOCAL_LIST_ID)) clearLocalMusicCache()
+}
+
+const reportStateSoon = () => {
+  setTimeout(reportState, 300)
+  setTimeout(reportState, 1500)
 }
 
 /**
@@ -164,6 +277,7 @@ export const initVoice = () => {
 
   global.state_event.on('playStateChanged', reportState)
   global.state_event.on('playMusicInfoChanged', reportState)
+  global.app_event.on('myListMusicUpdate', handleListUpdate)
 
   // 冷启动时被语音拉起的指令
   nativeVoice.consumePendingCommand().then((command) => {
@@ -212,5 +326,6 @@ export const disposeVoice = () => {
   subscriptions.length = 0
   global.state_event.off('playStateChanged', reportState)
   global.state_event.off('playMusicInfoChanged', reportState)
+  global.app_event.off('myListMusicUpdate', handleListUpdate)
   inited = false
 }

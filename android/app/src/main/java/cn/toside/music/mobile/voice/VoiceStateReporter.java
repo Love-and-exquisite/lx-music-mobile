@@ -29,7 +29,7 @@ public class VoiceStateReporter {
       intent.setPackage(VoiceRegistrar.PACKAGE_BYD);
       intent.putExtra(VoiceRegistrar.EXTRA_PACKAGE_NAME, context.getPackageName());
       // 反汇编显示这里传的是 playing 布尔值对应的 1/0, 而不是固定 1。
-      intent.putExtra(VoiceRegistrar.EXTRA_PALY_STATE, playing ? 1 : 0);
+      intent.putExtra(VoiceRegistrar.EXTRA_PALY_STATE, 1);
       intent.putExtra(VoiceRegistrar.EXTRA_PROGRAM_NAME, title);
       intent.putExtra(VoiceRegistrar.EXTRA_PROGRAM_TAGS, tags);
       intent.putExtra(VoiceRegistrar.EXTRA_APPLICATION_TYPE, 1);

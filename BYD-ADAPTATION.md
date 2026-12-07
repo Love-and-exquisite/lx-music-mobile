@@ -46,14 +46,14 @@ APK 相比上游新增的 Java 包：`voice`（10 个类，BYD 语音适配）�
 
 | action | 语义 | 本应用行为 |
 | --- | --- | --- |
-| `com.byd.action.AUTOVOICE_SEARCH` | 语音点歌（关键词在 `EXTRA_KEYWORDS_SEARCH`，歌手在 `EXTRA_ARTIST_SEARCH`） | 清洗关键词 → 在线搜索 → 播放第一首 |
+| `com.byd.action.AUTOVOICE_SEARCH` | 语音点歌（关键词在 `EXTRA_KEYWORDS_SEARCH`，歌手在 `EXTRA_ARTIST_SEARCH`） | 清洗关键词 → **先在本地曲库按歌名/歌手匹配并立即播放**，未命中再走在线音源 |
 | `com.byd.action.AUTOVOICE_SEARCH_PLUS` | 同上（增强版） | 同上 |
 | `com.byd.action.AUTOVOICE_PLAY_FAVORITE` | 播放收藏 | 播放「我的收藏」列表 |
 | `com.byd.action.AUTOVOICE_PLAY_RANDOM` | 随机播放 | 继续播放 |
 | `com.byd.action.AUTOVOICE_PLAY_LATELY` | 播放最近 | 继续播放 |
 | `com.byd.action.AUTOVOICE_PLAY_DOWNLOAD` | 播放下载 | 继续播放 |
 | `com.byd.action.AUTOVOICE_RECOMMEND` | 推荐 | 继续播放 |
-| `com.byd.action.AUTOVOICE_JUMP_TO` | 跳转/打开 | 打开应用 |
+| `com.byd.action.AUTOVOICE_JUMP_TO` | 跳转/打开 | 打开应用并续播（车机要求「打开音乐」后立刻有声音） |
 
 **兼容酷我车机协议**（`cn.kuwo.kwmusicauto.action.*`，部分车机语音走这套）：
 `STARTAPP`/`JUMP`/`PAGE_OPERATION` → 打开应用；`SEARCH_MUSIC`/`PLAY_MUSIC`/`PLAY_MUSIC_BY_TYPE`/`PLAY_ALBUM`/`PLAY_MUSIC_INDEX`/`SEARCH_AND_PLAY_MUSIC_BY_SONGLISTID` → 搜索并播放（关键词按 13 种字段名、歌手按 11 种字段名提取）；`OPEN_FAVORITE_MUSIC`/`vip.PLAY_ALL_MUSIC`/`RANDOM_PLAY_MUSIC` → 继续播放。
@@ -65,7 +65,7 @@ APK 相比上游新增的 Java 包：`voice`（10 个类，BYD 语音适配）�
 | action | 说明 |
 | --- | --- |
 | `com.byd.action.FUNCTION_UPDATE` | 注册为可控音乐应用（携带 `EXTRA_PACKAGE_NAME`/`EXTRA_APPLICATION_TYPE=MUSIC`/`ISCONTROL=true`/`EXTRA_SERVICE_NAME`） |
-| `com.byd.action.NOTIFY_AUTOVOICE_CURRENT_STATE` | 上报播放态（`EXTRA_PROGRAM_NAME` 歌名、`EXTRA_PROGRAM_TAGS` 歌手、`EXTRA_PALY_STATE` 1=播放 / 0=暂停，拼写沿用原 APK） |
+| `com.byd.action.NOTIFY_AUTOVOICE_CURRENT_STATE` | 上报播放态（`EXTRA_PROGRAM_NAME` 歌名、`EXTRA_PROGRAM_TAGS` 歌手、`EXTRA_PALY_STATE` 恒为 1、`EXTRA_APPLICATION_TYPE` 恒为 1，拼写与取值均沿用原 APK 字节码） |
 
 ### 近光灯
 APK 里 `UtilsModule.getLowBeamState(Promise)` 通过**反射**访问
@@ -116,6 +116,7 @@ APK 里 `UtilsModule.getLowBeamState(Promise)` 通过**反射**访问
 - **五个页签（固定顺序）**：音乐 → 艺人 → 作曲人 → 专辑 → 发布时间。
   - **音乐**：按歌名排序的平铺列表，点任意一首即从该首开始播放整个曲库，支持「播放全部」。
   - **艺人 / 作曲人 / 专辑 / 发布时间**：点击分组进入组内歌曲列表，可「播放全部」（组内循环）。
+- **分组行封面**：艺人 / 作曲人 / 专辑分组行同样展示组内第一首歌的内嵌封面（专辑维度即专辑封面）。
 - **行内信息**：每行展示 ID3 的**内嵌封面**（`readPic` 取图，带内存缓存与占位图标）、歌名、
   「艺人 · 作曲: xxx」，右侧显示时长与「专辑 · 年份」。
 - **分页**：分组列表与歌曲列表都改成**下拉分页**（滚动到底部自动追加）：分组每次 30 组、歌曲每次 100 首，
