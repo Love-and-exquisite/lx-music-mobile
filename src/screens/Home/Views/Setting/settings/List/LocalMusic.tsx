@@ -108,6 +108,15 @@ export default memo(() => {
                         )
                       : null
                   }
+                  {
+                    diag?.targets
+                      ? (
+                          <Text size={10} color={theme['c-350']} numberOfLines={8} style={styles.diagLine}>
+                            {t('setting_voice_diag_targets')}: {diag.targets}
+                          </Text>
+                        )
+                      : null
+                  }
                   <Text size={11} color={theme['c-350']} style={styles.diagLine}>
                     {t('setting_voice_diag_hint')}
                   </Text>

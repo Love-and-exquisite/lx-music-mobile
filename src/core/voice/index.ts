@@ -44,6 +44,7 @@ export interface VoiceDiagnostics {
   lastActionAt?: string
   lastExtras?: string
   log?: string
+  targets?: string
 }
 
 const nativeVoice: VoiceNativeModule | undefined = NativeModules.VoiceModule

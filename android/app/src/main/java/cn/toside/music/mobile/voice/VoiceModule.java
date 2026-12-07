@@ -68,6 +68,7 @@ public class VoiceModule extends ReactContextBaseJavaModule {
       map.putString("lastActionAt", VoiceDiagnostics.getLastActionAt(ctx));
       map.putString("lastExtras", VoiceDiagnostics.getLastExtras(ctx));
       map.putString("log", VoiceDiagnostics.readLog(ctx, 4000));
+      map.putString("targets", VoiceDiagnostics.describeTargets(ctx));
       promise.resolve(map);
     } catch (Exception e) {
       promise.reject(e);

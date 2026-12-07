@@ -148,6 +148,7 @@
   "setting_voice_diag_none": "暂无",
   "setting_voice_diag_refresh": "刷新",
   "setting_voice_diag_register_btn": "重新注册",
+  "setting_voice_diag_targets": "目标检测",
   "setting_voice_diag_hint": "车机提示\"网络不好\"时，先手动打开本应用一次再试；仍失败请把上面的日志发给开发者。",
   "list_select_local_file_empty_tip": "没有在当前文件夹中发现歌曲",
   "list_select_local_file_result_failed_tip": "共发现 {total} 首歌曲，成功添加 {success} 首，失败 {failed} 首，可到错误日志查看添加失败的歌曲",

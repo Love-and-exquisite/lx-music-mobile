@@ -13,6 +13,7 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <application
       android:name=".MainApplication"
@@ -22,8 +23,12 @@
       android:icon="@mipmap/ic_launcher"
       android:roundIcon="@mipmap/ic_launcher_round"
       android:allowBackup="false"
+      android:resizeableActivity="true"
       android:theme="@style/AppTheme"
       tools:targetApi="n">
+      <meta-data
+        android:name="android.allow_multiple_resumed_activities"
+        android:value="true" />
       <meta-data
         android:name="BYD_SUPPORT_SPLIT_ACTIVITY"
         android:value="true" />
@@ -32,6 +37,7 @@
         android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
         android:launchMode="singleTask"
         android:windowSoftInputMode="adjustResize"
+        android:resizeableActivity="true"
         android:exported="true">
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />

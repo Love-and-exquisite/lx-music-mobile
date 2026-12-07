@@ -100,6 +100,70 @@ public final class VoiceDiagnostics {
     }
   }
 
+  /**
+   * 描述车机语音相关目标：目标包是否安装、注册广播能被谁接收、设备上与 byd/voice 有关的包。
+   *
+   * 用于判断“注册广播发出去没人收”（目标包不存在/包名不匹配）还是“对方收了但不派发”。
+   */
+  public static String describeTargets(Context ctx) {
+    if (ctx == null) return "";
+    StringBuilder sb = new StringBuilder();
+    sb.append("autovoice pkg: ").append(packageInfo(ctx, "com.byd.autovoice"));
+    sb.append("\nFUNCTION_UPDATE receivers: ").append(resolvers(ctx, "com.byd.action.FUNCTION_UPDATE"));
+    sb.append("\nAUTOVOICE_SEARCH receivers: ").append(resolvers(ctx, "com.byd.action.AUTOVOICE_SEARCH"));
+    sb.append("\nbyd/voice packages: ").append(bydPackages(ctx));
+    return sb.toString();
+  }
+
+  private static String packageInfo(Context ctx, String pkg) {
+    try {
+      android.content.pm.PackageInfo info = ctx.getPackageManager().getPackageInfo(pkg, 0);
+      return "installed v" + info.versionName + "(" + info.versionCode + ")";
+    } catch (Exception e) {
+      return "not installed";
+    }
+  }
+
+  private static String resolvers(Context ctx, String action) {
+    try {
+      java.util.List<android.content.pm.ResolveInfo> list = ctx.getPackageManager()
+        .queryBroadcastReceivers(new android.content.Intent(action), 0);
+      if (list == null || list.isEmpty()) return "0 (nobody)";
+      StringBuilder sb = new StringBuilder(String.valueOf(list.size()));
+      int limit = Math.min(list.size(), 5);
+      for (int i = 0; i < limit; i++) {
+        android.content.pm.ResolveInfo ri = list.get(i);
+        String name = ri.activityInfo != null ? ri.activityInfo.packageName
+          : (ri.serviceInfo != null ? ri.serviceInfo.packageName : "?");
+        sb.append(i == 0 ? ": " : ", ").append(name);
+      }
+      return sb.toString();
+    } catch (Exception e) {
+      return "query failed: " + e.getClass().getSimpleName();
+    }
+  }
+
+  private static String bydPackages(Context ctx) {
+    try {
+      java.util.List<android.content.pm.PackageInfo> all = ctx.getPackageManager().getInstalledPackages(0);
+      StringBuilder sb = new StringBuilder();
+      int count = 0;
+      for (android.content.pm.PackageInfo info : all) {
+        String name = info.packageName == null ? "" : info.packageName.toLowerCase(Locale.US);
+        if (!(name.contains("byd") || name.contains("autovoice") || name.contains("voice"))) continue;
+        if (count++ > 0) sb.append(", ");
+        sb.append(info.packageName);
+        if (count >= 15) {
+          sb.append(" ...");
+          break;
+        }
+      }
+      return count == 0 ? "(none)" : sb.toString();
+    } catch (Exception e) {
+      return "query failed: " + e.getClass().getSimpleName();
+    }
+  }
+
   private static SharedPreferences pref(Context ctx) {
     return ctx.getSharedPreferences(PREF, 0);
   }

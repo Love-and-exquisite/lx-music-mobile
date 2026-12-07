@@ -81,6 +81,14 @@ APK 相比上游新增的 Java 包：`voice`（10 个类，BYD 语音适配）�
 
 **语音诊断**：设置 → 列表设置 → 车机语音，可看到「最近注册」「最近指令（action + 时间）」「最近 extras」和滚动日志（`files/voice.log`），并提供「重新注册」「刷新」按钮。车机仍报“网络不好”时，先手动打开本应用一次再试，然后把日志发给开发者判断是注册没送达、广播没到达、还是播放失败。
 
+### versionCode 与升级
+
+参考 APK 的 `versionCode` 是 **132003**（`versionName` 1.0.32）。如果车机上装过那个包，再用 `versionCode` 更低的包覆盖安装会被系统拒绝（`INSTALL_FAILED_VERSION_DOWNGRADE`），表现是“装了但还是旧行为”。
+
+因此本项目的 `package.json` 里 `versionCode` 设为 **133**（AGP 按 ABI 换算成 `133000 + abi`，arm64-v8a 即 **133003**），始终高于参考 APK。若以后要与参考 APK 并行升级，只改这一个数字即可。
+
+> 装完可在「设置 → 列表设置 → 车机语音」看到诊断面板，其中「目标检测」会显示车机上是否存在 `com.byd.autovoice`、注册广播能被谁接收、以及设备上所有 byd/voice 相关包；看不到面板就说明装的还是旧包。
+
 ### 近光灯
 APK 里 `UtilsModule.getLowBeamState(Promise)` 通过**反射**访问
 `android.hardware.bydauto.light.BYDAutoLightDevice#getLightStatus(int)`（参数 `2`），
@@ -264,7 +272,7 @@ git push -u origin main
 | `lx-music-mobile-v1.9.4-universal.apk` | 包含全部 ABI 的通用包（27 MB，手机/模拟器调试用） |
 
 拷进 U 盘装到车机。当前 CI 产物已实测：`package=com.netease.cloudmusic.iot`、
-`versionName=1.9.4`、`versionCode=81003`、`minSdk=21`、`targetSdk=29`、debug 证书签名（可直接安装）。
+`versionName=1.9.4`、`versionCode=133003`（早期构建为 81003）、`minSdk=21`、`targetSdk=29`、debug 证书签名（可直接安装）。
 
 4) **push 到 `main` 会自动构建**（工作流已配置 `push: branches: [main]`，改 `.md`/`docs/**` 不触发）；
 打 `v*` 标签（`git tag v1.9.4-byd && git push --tags`）也会自动构建。
