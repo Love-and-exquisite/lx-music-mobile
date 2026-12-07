@@ -21,19 +21,23 @@ import java.util.Set;
 public final class VoiceProbe {
   private static final String[] ACTIONS = {
     "com.byd.action.FUNCTION_UPDATE",
+    "com.byd.action.NOTIFY_AUTOVOICE_CURRENT_STATE",
     "com.byd.action.AUTOVOICE_SEARCH",
     "com.byd.action.AUTOVOICE_JUMP_TO",
     "com.byd.action.AUTOVOICE_RECOMMEND",
     "cn.kuwo.kwmusicauto.action.STARTAPP",
+    "android.intent.action.MEDIA_BUTTON",
     "android.media.action.MEDIA_PLAY_FROM_SEARCH",
   };
 
   private static final String[] ACTION_LABELS = {
     "FUNCTION_UPDATE",
+    "NOTIFY_STATE",
     "AUTOVOICE_SEARCH",
     "AUTOVOICE_JUMP_TO",
     "AUTOVOICE_RECOMMEND",
     "KUWO_STARTAPP",
+    "MEDIA_BUTTON",
     "PLAY_FROM_SEARCH",
   };
 
@@ -56,6 +60,7 @@ public final class VoiceProbe {
         sb.append('\n');
       }
       sb.append("voice pkgs: ").append(describeVoicePackages(pm));
+      sb.append("\nmedia browse svc: ").append(describeMediaBrowsers(pm));
       return sb.toString();
     } catch (Exception e) {
       return "";
@@ -111,8 +116,30 @@ public final class VoiceProbe {
     }
   }
 
-  private static boolean matchesAny(String name, String[] keywords) {
-    for (String keyword : keywords) {
+  /** 车机上提供 MediaBrowserService 的应用（语音助手通常通过它发现/控制播放器）。 */
+  private static String describeMediaBrowsers(PackageManager pm) {
+    try {
+      Intent intent = new Intent("android.media.browse.MediaBrowserService");
+      List<ResolveInfo> list;
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        list = pm.queryIntentServices(intent, PackageManager.MATCH_ALL);
+      } else {
+        list = pm.queryIntentServices(intent, 0);
+      }
+      if (list == null || list.isEmpty()) return "0";
+      Set<String> names = new LinkedHashSet<>();
+      for (ResolveInfo info : list) {
+        if (info == null || info.serviceInfo == null) continue;
+        names.add(info.serviceInfo.packageName);
+        if (names.size() >= 6) break;
+      }
+      return list.size() + " (" + join(names) + ")";
+    } catch (Exception e) {
+      return "err";
+    }
+  }
+
+  private static boolean matchesAny(String name, String[] keywords) {    for (String keyword : keywords) {
       if (name.contains(keyword)) return true;
     }
     return false;
