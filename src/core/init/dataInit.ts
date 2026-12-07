@@ -26,7 +26,10 @@ export default async(appSetting: LX.AppSetting) => {
   // await Promise.all([
   //   initUserApi(), // 自定义API
   // ]).catch(err => log.error(err))
-  void musicSdkInit() // 初始化音乐sdk
+  // 在线音源 SDK 初始化涉及网络请求与大量模块解析，推迟到首屏之后再跑，避免冷启动抢主线程
+  setTimeout(() => {
+    void musicSdkInit()
+  }, 800)
   bootLog('User list init...')
   setUserList(await getUserLists()) // 获取用户列表
   setDislikeInfo(await getDislikeInfo()) // 获取不喜欢列表

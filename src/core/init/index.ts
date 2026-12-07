@@ -62,7 +62,8 @@ export default async() => {
   await initCommonState(setting)
   bootLog('Common State inited.')
 
-  await initLocalMusic()
+  // 本地音乐的初始化（读列表、修歌名、自动扫描）不阻塞启动，放到首屏之后执行
+  void initLocalMusic()
   bootLog('Local music inited.')
 
   initVoice()

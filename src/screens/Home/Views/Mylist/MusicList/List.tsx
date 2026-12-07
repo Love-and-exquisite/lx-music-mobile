@@ -17,6 +17,11 @@ import { useSettingValue } from '@/store/setting/hook'
 
 type FlatListType = FlatListProps<LX.Music.MusicInfo>
 
+/** 首屏渲染条数 */
+const INITIAL_PAGE_SIZE = 60
+/** 每次滚动到底部追加的条数 */
+const NEXT_PAGE_SIZE = 60
+
 export interface ListProps {
   onShowMenu: (musicInfo: LX.Music.MusicInfo, index: number, position: Position) => void
   onMuiltSelectMode: () => void
@@ -48,6 +53,8 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
   // const t = useI18n()
   const flatListRef = useRef<FlatList>(null)
   const [currentList, setList] = useState<LX.List.ListMusics>([])
+  // 增量渲染：只把前 visibleCount 条交给 FlatList，滚动到底部再追加，避免一次性渲染几千条
+  const [visibleCount, setVisibleCount] = useState(INITIAL_PAGE_SIZE)
   const listFirstScrollRef = useRef(false)
   const isMultiSelectModeRef = useRef(false)
   const selectModeRef = useRef<SelectMode>('single')
@@ -106,6 +113,7 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
       if (currentListIdRef.current == id) return
       isUpdateingList = true
       setList([])
+      setVisibleCount(INITIAL_PAGE_SIZE)
       currentListIdRef.current = id
       void Promise.all([getListMusics(id), getListPosition(id)]).then(([list, position]) => {
         requestAnimationFrame(() => {
@@ -137,6 +145,7 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
         if (currentListIdRef.current != id) return
         selectedListRef.current = []
         setSelectedList([])
+        setVisibleCount(INITIAL_PAGE_SIZE)
         setList([...list])
       })
     }
@@ -240,12 +249,33 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
     onMuiltSelectMode()
   }
 
+  const saveScrollPositionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const scrollOffsetRef = useRef(0)
   const handleScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (listFirstScrollRef.current) {
       listFirstScrollRef.current = false
       return
     }
-    void saveListPosition(listState.activeListId, nativeEvent.contentOffset.y)
+    scrollOffsetRef.current = nativeEvent.contentOffset.y
+    // 滚动时不要每个事件都写存储，合并成 400ms 一次的写入
+    if (saveScrollPositionTimerRef.current) return
+    saveScrollPositionTimerRef.current = setTimeout(() => {
+      saveScrollPositionTimerRef.current = null
+      void saveListPosition(listState.activeListId, scrollOffsetRef.current)
+    }, 400)
+  }
+
+  useEffect(() => () => {
+    if (saveScrollPositionTimerRef.current) clearTimeout(saveScrollPositionTimerRef.current)
+  }, [])
+
+  const visibleList = useMemo(() => {
+    return visibleCount >= currentList.length ? currentList : currentList.slice(0, visibleCount)
+  }, [currentList, visibleCount])
+
+  const handleEndReached = () => {
+    if (visibleCount >= currentList.length) return
+    setVisibleCount(count => Math.min(count + NEXT_PAGE_SIZE, currentList.length))
   }
 
 
@@ -273,14 +303,16 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
       ref={flatListRef}
       onScroll={handleScroll}
       style={styles.list}
-      data={currentList}
-      maxToRenderPerBatch={4}
+      data={visibleList}
+      onEndReached={handleEndReached}
+      onEndReachedThreshold={0.5}
+      maxToRenderPerBatch={8}
       numColumns={rowInfo.current.rowNum}
       horizontal={false}
       // updateCellsBatchingPeriod={80}
-      windowSize={8}
+      windowSize={9}
       removeClippedSubviews={true}
-      initialNumToRender={12}
+      initialNumToRender={16}
       renderItem={renderItem}
       keyExtractor={getkey}
       extraData={activeIndex}

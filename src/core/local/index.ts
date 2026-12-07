@@ -13,6 +13,14 @@ import { toast } from '@/utils/tools'
 import { resetLocalScanProgress, setLocalScanProgress } from './progress'
 
 const LOCAL_MUSIC_INITED_KEY = '@local_music_inited'
+/** 上次完成扫描的时间戳，用于避免每次冷启动都重扫 */
+const LOCAL_MUSIC_LAST_SCAN_KEY = '@local_music_last_scan'
+/** 冷启动后延迟多久再跑本地音乐的重活（让首屏先渲染出来） */
+const LOCAL_INIT_DELAY = 1200
+/** 自动扫描再额外等待的时间，避免一进应用就长时间占用磁盘 */
+const AUTO_SCAN_DELAY = 2500
+/** 自动扫描冷却时间：10 分钟内不重复扫 */
+const AUTO_SCAN_COOLDOWN = 10 * 60 * 1000
 /**
  * 缓存版本号：
  * v1 存过一批「歌名是 SAF 文档 ID」的错误结果，升级时必须换 key 让旧缓存失效。
@@ -228,6 +236,7 @@ export const scanLocalMusic = async(folder: string, isSilent: boolean = false) =
   await ensureLocalList()
   setFetchingListStatus(LOCAL_LIST_ID, true)
   setLocalScanProgress({ phase: 'scanning', found: 0, dirs: 0, currentDir: folder })
+  let success = false
   try {
     log.info(`scan local music folder: ${folder}`)
     const files = await scanAudioFiles(folder, {
@@ -258,6 +267,7 @@ export const scanLocalMusic = async(folder: string, isSilent: boolean = false) =
       if (item) nextCache[file.path] = item
     }
     await saveMetaCache(nextCache)
+    success = true
 
     if (errorPaths.length) {
       log.warn('Parse local music metadata failed:\n' + errorPaths.map(p => p.split('/').at(-1)).join('\n'))
@@ -274,6 +284,8 @@ export const scanLocalMusic = async(folder: string, isSilent: boolean = false) =
   } finally {
     resetLocalScanProgress()
     setFetchingListStatus(LOCAL_LIST_ID, false)
+    // 记录扫描成功的时间，冷启动时据此跳过不必要的重复扫描
+    if (success) saveData(LOCAL_MUSIC_LAST_SCAN_KEY, Date.now())
   }
 }
 
@@ -307,12 +319,26 @@ export const rescanLocalMusic = async(isSilent: boolean = false) => {
 
 /**
  * 启动时初始化本地音乐
+ *
+ * 只做最轻的「确保列表存在」，其余（修歌名、自动扫描）都推迟到首屏渲染之后，
+ * 避免冷启动瞬间的 IO / CPU 抢占导致首页卡顿。
  */
 export const initLocalMusic = async() => {
   try {
     await ensureLocalList()
+  } catch (err: any) {
+    log.error(err?.stack ?? String(err))
+  }
+  setTimeout(() => {
+    void deferredLocalInit()
+  }, LOCAL_INIT_DELAY)
+}
+
+const deferredLocalInit = async() => {
+  try {
     // 先把旧版本存下来的无效歌名（primary:… 这类文档 ID）就地修正
     await sanitizeLocalMusicNames()
+
     // 首次启动时默认选中"本地音乐"列表（之后记住用户的选择）
     const inited = await getData<string>(LOCAL_MUSIC_INITED_KEY)
     if (!inited) {
@@ -320,9 +346,15 @@ export const initLocalMusic = async() => {
       setActiveList(LOCAL_LIST_ID)
     }
 
-    if (settingState.setting['localMusic.isAutoScan'] && settingState.setting['localMusic.folder']) {
+    if (!settingState.setting['localMusic.isAutoScan'] || !settingState.setting['localMusic.folder']) return
+
+    // 刚扫过就不再扫，避免每次打开应用都长时间占用磁盘
+    const lastScanAt = await getData<number>(LOCAL_MUSIC_LAST_SCAN_KEY)
+    if (typeof lastScanAt == 'number' && Date.now() - lastScanAt < AUTO_SCAN_COOLDOWN) return
+
+    setTimeout(() => {
       void rescanLocalMusic(true)
-    }
+    }, AUTO_SCAN_DELAY)
   } catch (err: any) {
     log.error(err?.stack ?? String(err))
   }

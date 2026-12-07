@@ -114,8 +114,9 @@ APK 里 `UtilsModule.getLowBeamState(Promise)` 通过**反射**访问
 用于在大曲库下按维度浏览，避免车机上翻几千首的平铺列表：
 
 - **四个维度**：艺人、作曲人、专辑、发布时间。点击分组进入组内歌曲列表，可「播放全部」（组内循环）。
-- **分页**：分组列表每页 30 组、组内歌曲每页 100 首，底部「上一页 / 第 x/y 页 / 下一页」。
-  分页是纯前端切片（`paginate`），不做懒加载，避免车机上出现滚动抖动。
+- **分页**：分组列表与组内歌曲都改成**下拉分页**（滚动到底部自动追加）：分组每次 30 组、组内每次 100 首，
+  底部显示「上拉加载更多（已显示 x/y）」，全部加载后显示「已全部加载」。
+  只把已加载的部分交给 `FlatList`，配合 `getItemLayout`，避免一次性渲染几千行。
 - **排序**：时间维度新的在前；其它维度按歌曲数量倒序，数量相同按名称排序；
   缺标签的歌统一进「**未分组**」并**固定排在第一页第一个**，随时能点进去（不会因为分组多而被挤到后面翻不到）。
 - **标签来源**：`readMetadata` 只能拿到 歌名/歌手/专辑/时长/码率，**没有作曲人(TCOM)与年份(TDRC/TYER)**。
@@ -148,6 +149,21 @@ APK 里 `UtilsModule.getLowBeamState(Promise)` 通过**反射**访问
 | `src/config/defaultSetting.ts` / `src/types/app_setting.d.ts` | 新增设置项 |
 | `android/.../voice/*.java` | 10 个原生类 |
 | `android/app/src/main/AndroidManifest.xml` | BYD 权限、组件、intent-filter |
+
+### 启动性能（避免冷启动卡顿）
+
+冷启动时**不做**任何重活，全部推到首屏渲染之后：
+
+| 优化 | 位置 | 说明 |
+| --- | --- | --- |
+| 本地音乐初始化不再阻塞启动 | `src/core/init/index.ts` | 由 `await initLocalMusic()` 改为 `void`，不再挡在初始化链路上 |
+| 重活延后 + 自动扫描冷却 | `src/core/local/index.ts` | 建列表后 `setTimeout` 1.2s 再修歌名/首次选列表；自动扫描再延 2.5s，且**10 分钟内扫过就跳过**（`@local_music_last_scan`） |
+| 在线音源 SDK 延后 | `src/core/init/dataInit.ts` | `musicSdkInit()` 推后 800ms，让本地列表先出首屏 |
+| 列表增量渲染（下拉分页） | `src/screens/Home/Views/Mylist/MusicList/List.tsx` | 首屏 60 条，滚动到底 `onEndReached` 每次 +60；不再一次性把几千条塞进 `FlatList` |
+| 滚动位置写盘合并 | 同上 | 原每帧 `saveListPosition` 写存储 → 合并为 400ms 一次 |
+| 分组页下拉分页 | `src/screens/Home/Views/LocalMusic/index.tsx` | 分组/歌曲都按滚动追加，`getItemLayout` 固定行高 |
+
+> 说明：`@local_music_last_scan` 只在**扫描成功后**写入；失败不会进入冷却，下次启动仍会尝试。
 
 ---
 

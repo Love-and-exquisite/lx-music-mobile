@@ -120,6 +120,8 @@
   "local_music_page_prev": "Prev",
   "local_music_page_next": "Next",
   "local_music_page_info": "Page {page}/{total}",
+  "local_music_load_more": "Pull up to load more ({loaded}/{total} shown)",
+  "local_music_all_loaded": "All loaded",
   "local_music_back_to_groups": "Back",
   "local_music_tag_unsupported_tip": "Composer and release year tags are unavailable in this build, groups will show as unknown",
   "local_music_play_failed": "Play failed",

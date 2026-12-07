@@ -120,6 +120,8 @@
   "local_music_page_prev": "上一页",
   "local_music_page_next": "下一页",
   "local_music_page_info": "第 {page}/{total} 页",
+  "local_music_load_more": "上拉加载更多（已显示 {loaded}/{total}）",
+  "local_music_all_loaded": "已全部加载",
   "local_music_back_to_groups": "返回分组",
   "local_music_tag_unsupported_tip": "当前版本无法读取作曲人与发布时间标签，分组会显示为「未知」",
   "local_music_play_failed": "播放失败",

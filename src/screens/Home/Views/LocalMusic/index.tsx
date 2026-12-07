@@ -9,7 +9,6 @@ import {
   GROUP_DIMENSIONS,
   GROUP_PAGE_SIZE,
   GROUP_SONG_PAGE_SIZE,
-  paginate,
   type GroupDimension,
   type MusicGroup,
 } from '@/core/local/group'
@@ -43,14 +42,23 @@ const useLocalMusics = () => {
 
   useEffect(() => {
     let isUnmounted = false
+    let timer: ReturnType<typeof setTimeout> | null = null
     const load = () => {
       void getListMusics(LOCAL_LIST_ID).then((list) => {
         if (isUnmounted) return
         setMusics(list as LX.Music.MusicInfoLocal[])
       })
     }
+    // 扫描期间列表会以约 0.8s 一次渐进刷新，这里再做一次合并，避免频繁重算分组
+    const scheduleLoad = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => {
+        timer = null
+        load()
+      }, 300)
+    }
     const handleMusicUpdate = (ids: string[]) => {
-      if (ids.includes(LOCAL_LIST_ID)) load()
+      if (ids.includes(LOCAL_LIST_ID)) scheduleLoad()
     }
     const handleFetching = () => { load() }
 
@@ -60,6 +68,7 @@ const useLocalMusics = () => {
 
     return () => {
       isUnmounted = true
+      if (timer) clearTimeout(timer)
       global.app_event.off('myListMusicUpdate', handleMusicUpdate)
       global.state_event.off('fetchingListStatusUpdated', handleFetching)
     }
@@ -109,32 +118,21 @@ const SongItem = memo(({ item, index, onPress }: {
   )
 })
 
-const Pagination = memo(({ page, totalPages, onChange }: {
-  page: number
-  totalPages: number
-  onChange: (page: number) => void
+/** 底部「上拉加载更多」提示 */
+const LoadMoreFooter = memo(({ hasMore, loaded, total }: {
+  hasMore: boolean
+  loaded: number
+  total: number
 }) => {
   const theme = useTheme()
   const t = useI18n()
-  if (totalPages <= 1) return null
+  if (!total) return null
 
   return (
-    <View style={styles.pagination}>
-      <TouchableOpacity
-        style={{ ...styles.pageBtn, opacity: page <= 1 ? 0.4 : 1 }}
-        disabled={page <= 1}
-        onPress={() => { onChange(page - 1) }}
-      >
-        <Text size={12} color={theme['c-primary-font']}>{t('local_music_page_prev')}</Text>
-      </TouchableOpacity>
-      <Text size={12} color={theme['c-350']}>{t('local_music_page_info', { page, total: totalPages })}</Text>
-      <TouchableOpacity
-        style={{ ...styles.pageBtn, opacity: page >= totalPages ? 0.4 : 1 }}
-        disabled={page >= totalPages}
-        onPress={() => { onChange(page + 1) }}
-      >
-        <Text size={12} color={theme['c-primary-font']}>{t('local_music_page_next')}</Text>
-      </TouchableOpacity>
+    <View style={styles.footer}>
+      {hasMore
+        ? <Text size={11} color={theme['c-350']}>{t('local_music_load_more', { loaded, total })}</Text>
+        : <Text size={11} color={theme['c-350']}>{t('local_music_all_loaded')}</Text>}
     </View>
   )
 })
@@ -180,17 +178,18 @@ export default () => {
   const scanProgress = useLocalScanProgress()
 
   const [dimension, setDimension] = useState<GroupDimension>('artist')
-  const [groupPage, setGroupPage] = useState(1)
+  // 下拉分页：只渲染前 N 个分组 / 前 N 首歌，滚动到底部再追加
+  const [visibleGroupCount, setVisibleGroupCount] = useState(GROUP_PAGE_SIZE)
   const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null)
-  const [songPage, setSongPage] = useState(1)
+  const [visibleSongCount, setVisibleSongCount] = useState(GROUP_SONG_PAGE_SIZE)
 
   const groups = useMemo(() => buildGroups(musics, dimension, t(UNKNOWN_LABEL_KEY)), [musics, dimension, t])
 
-  // 切换维度时回到第一页并退出分组详情
+  // 切换维度时回到顶部并退出分组详情
   useEffect(() => {
-    setGroupPage(1)
+    setVisibleGroupCount(GROUP_PAGE_SIZE)
     setActiveGroupKey(null)
-    setSongPage(1)
+    setVisibleSongCount(GROUP_SONG_PAGE_SIZE)
   }, [dimension])
 
   const activeGroup = useMemo(
@@ -198,11 +197,25 @@ export default () => {
     [groups, activeGroupKey],
   )
 
-  const groupPageData = useMemo(() => paginate(groups, groupPage, GROUP_PAGE_SIZE), [groups, groupPage])
-  const songPageData = useMemo(
-    () => activeGroup ? paginate(activeGroup.musics, songPage, GROUP_SONG_PAGE_SIZE) : null,
-    [activeGroup, songPage],
+  const visibleGroups = useMemo(
+    () => visibleGroupCount >= groups.length ? groups : groups.slice(0, visibleGroupCount),
+    [groups, visibleGroupCount],
   )
+  const visibleSongs = useMemo(
+    () => activeGroup
+      ? (visibleSongCount >= activeGroup.musics.length ? activeGroup.musics : activeGroup.musics.slice(0, visibleSongCount))
+      : [],
+    [activeGroup, visibleSongCount],
+  )
+
+  const handleGroupEndReached = useCallback(() => {
+    setVisibleGroupCount(count => count < groups.length ? Math.min(count + GROUP_PAGE_SIZE, groups.length) : count)
+  }, [groups.length])
+
+  const handleSongEndReached = useCallback(() => {
+    const total = activeGroup?.musics.length ?? 0
+    setVisibleSongCount(count => count < total ? Math.min(count + GROUP_SONG_PAGE_SIZE, total) : count)
+  }, [activeGroup])
 
   const playGroup = useCallback(async(group: MusicGroup, index: number) => {
     try {
@@ -224,16 +237,22 @@ export default () => {
   }, [])
 
   const renderGroup = useCallback<ListRenderItem<MusicGroup>>(({ item }) => (
-    <GroupItem item={item} onPress={(group) => { setActiveGroupKey(group.key); setSongPage(1) }} />
+    <GroupItem
+      item={item}
+      onPress={(group) => {
+        setActiveGroupKey(group.key)
+        setVisibleSongCount(GROUP_SONG_PAGE_SIZE)
+      }}
+    />
   ), [])
 
   const renderSong = useCallback<ListRenderItem<LX.Music.MusicInfoLocal>>(({ item, index }) => (
     <SongItem
       item={item}
-      index={(songPageData ? (songPageData.page - 1) * GROUP_SONG_PAGE_SIZE : 0) + index}
+      index={index}
       onPress={(i) => { if (activeGroup) void playGroup(activeGroup, i) }}
     />
-  ), [activeGroup, playGroup, songPageData])
+  ), [activeGroup, playGroup])
 
   const header = (
     <View>
@@ -294,7 +313,7 @@ export default () => {
     <View style={styles.container}>
       {header}
       <ScanProgressPanel progress={scanProgress} />
-      {activeGroup && songPageData
+      {activeGroup
         ? (
           <View style={styles.container}>
             <View style={styles.groupHeader}>
@@ -309,19 +328,45 @@ export default () => {
               </TouchableOpacity>
             </View>
             <FlatList
-              data={songPageData.items}
+              data={visibleSongs}
               renderItem={renderSong}
               keyExtractor={(item) => item.id}
-              ListFooterComponent={<Pagination page={songPageData.page} totalPages={songPageData.totalPages} onChange={setSongPage} />}
+              onEndReached={handleSongEndReached}
+              onEndReachedThreshold={0.5}
+              initialNumToRender={12}
+              maxToRenderPerBatch={8}
+              windowSize={9}
+              removeClippedSubviews
+              getItemLayout={(_, index) => ({ length: SONG_ITEM_HEIGHT, offset: SONG_ITEM_HEIGHT * index, index })}
+              ListFooterComponent={
+                <LoadMoreFooter
+                  hasMore={visibleSongs.length < activeGroup.musics.length}
+                  loaded={visibleSongs.length}
+                  total={activeGroup.musics.length}
+                />
+              }
             />
           </View>
           )
         : (
           <FlatList
-            data={groupPageData.items}
+            data={visibleGroups}
             renderItem={renderGroup}
             keyExtractor={(item) => item.key}
-            ListFooterComponent={<Pagination page={groupPageData.page} totalPages={groupPageData.totalPages} onChange={setGroupPage} />}
+            onEndReached={handleGroupEndReached}
+            onEndReachedThreshold={0.5}
+            initialNumToRender={10}
+            maxToRenderPerBatch={6}
+            windowSize={7}
+            removeClippedSubviews
+            getItemLayout={(_, index) => ({ length: GROUP_ITEM_HEIGHT, offset: GROUP_ITEM_HEIGHT * index, index })}
+            ListFooterComponent={
+              <LoadMoreFooter
+                hasMore={visibleGroups.length < groups.length}
+                loaded={visibleGroups.length}
+                total={groups.length}
+              />
+            }
           />
           )}
     </View>
@@ -431,18 +476,10 @@ const styles = createStyle({
   playAllText: {
     marginLeft: 4,
   },
-  pagination: {
-    flexDirection: 'row',
+  footer: {
     alignItems: 'center',
-    justifyContent: 'center',
     paddingTop: 10,
     paddingBottom: 20,
-  },
-  pageBtn: {
-    paddingLeft: 14,
-    paddingRight: 14,
-    paddingTop: 6,
-    paddingBottom: 6,
   },
   empty: {
     flex: 1,
