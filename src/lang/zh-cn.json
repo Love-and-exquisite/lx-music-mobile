@@ -102,6 +102,7 @@
   "list_select_local_file": "添加本地歌曲",
   "list_select_local_file_desc": "选择本地歌曲文件夹",
   "nav_local": "本地曲库",
+  "local_music_group_song": "音乐",
   "local_music_group_artist": "艺人",
   "local_music_group_composer": "作曲人",
   "local_music_group_album": "专辑",

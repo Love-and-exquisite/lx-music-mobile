@@ -102,6 +102,7 @@
   "list_select_local_file": "Add Local Songs",
   "list_select_local_file_desc": "Choose local song folder",
   "nav_local": "Local Library",
+  "local_music_group_song": "Music",
   "local_music_group_artist": "Artist",
   "local_music_group_composer": "Composer",
   "local_music_group_album": "Album",
