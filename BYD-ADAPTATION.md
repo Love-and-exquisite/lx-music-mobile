@@ -152,6 +152,9 @@ APK 里 `UtilsModule.getLowBeamState(Promise)` 通过**反射**访问
   - `getExtraTags`：只取扩展标签，老版本 APK 没有 `getAllTags` 时的兼容路径。
   标签写入 `MusicInfoLocal.meta.{composer,year,genre,track,disc}`；缺失时归入「未分组」，
   并在维度页顶部提示当前构建不支持标签。
+- **多艺人拆分**：ID3 里常见「周杰伦/费玉清」「A feat. B」这种合作写法。分组时按
+  `/ ／ 、 , ， ; ； & ＆ feat. ft. with x` 拆分，**每首歌会同时出现在每个艺人（作曲人）自己的分组里**，
+  不再出现「周杰伦/费玉清」这种多人合成一组的情况；拆出的名字去重去空，单个艺人不受影响。
 - **注意**：已有列表项在旧版本里没有这两个字段，升级后需要点一次「重新扫描」才能补齐分组。
 
 代码位置（新增）：

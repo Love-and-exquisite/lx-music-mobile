@@ -43,21 +43,55 @@ export const parseYear = (value: string | null | undefined): string => {
 }
 
 /**
- * 取某首歌在指定维度下的原始分组值（空值返回 ''）
+ * 多值字段的分隔符：/ 、 , ; & 以及 feat. / ft. / with / x 这类合作写法
  */
-export const getGroupValue = (music: LX.Music.MusicInfoLocal, dimension: GroupDimension): string => {
+const NAME_SPLIT_RE = /[\/／、,，;；&＆]|\s+(?:feat\.?|ft\.?|with|x)\s+/gi
+
+/**
+ * 把「A/B」「A、B」「A feat. B」这类多艺人字符串拆成单个艺人
+ *
+ * 去重、去空、保持原顺序。单个艺人原样返回。
+ */
+export const splitNames = (value: string | null | undefined): string[] => {
+  const raw = trim(value)
+  if (!raw) return []
+  const names = new Set<string>()
+  for (const part of raw.split(NAME_SPLIT_RE)) {
+    const name = part.trim()
+    if (name) names.add(name)
+  }
+  return [...names]
+}
+
+/**
+ * 取某首歌在指定维度下的分组值，可能返回多个（多艺人/多作曲人）
+ *
+ * 专辑与年份是单值；艺人、作曲人会按分隔符拆开，保证同一首歌能出现在每个艺人自己的分组里。
+ */
+export const getGroupValues = (music: LX.Music.MusicInfoLocal, dimension: GroupDimension): string[] => {
   switch (dimension) {
     case 'artist':
-      return trim(music.singer)
+      return splitNames(music.singer)
     case 'composer':
-      return trim(music.meta.composer)
-    case 'album':
-      return trim(music.meta.albumName)
-    case 'year':
-      return parseYear(music.meta.year)
+      return splitNames(music.meta.composer)
+    case 'album': {
+      const album = trim(music.meta.albumName)
+      return album ? [album] : []
+    }
+    case 'year': {
+      const year = parseYear(music.meta.year)
+      return year ? [year] : []
+    }
     default:
-      return ''
+      return []
   }
+}
+
+/**
+ * 取某首歌在指定维度下的首个分组值（空值返回 ''）
+ */
+export const getGroupValue = (music: LX.Music.MusicInfoLocal, dimension: GroupDimension): string => {
+  return getGroupValues(music, dimension)[0] ?? ''
 }
 
 /** 空值歌曲归入的「未分组」，固定排在第一页第一个，避免被大量分组挤到后面翻不到 */
@@ -74,19 +108,23 @@ export const buildGroups = (
   const map = new Map<string, MusicGroup>()
 
   for (const music of musics) {
-    const value = getGroupValue(music, dimension)
-    const key = value || UNKNOWN_GROUP_KEY
-    let group = map.get(key)
-    if (!group) {
-      group = {
-        key,
-        title: value || unknownLabel,
-        musics: [],
-        sortValue: value ? Number(value) || 0 : 0,
+    const values = getGroupValues(music, dimension)
+    // 多艺人/多作曲人的歌会分别进入每个艺人的分组；没有任何值则归入「未分组」
+    const keys = values.length ? values : ['']
+    for (const value of keys) {
+      const key = value || UNKNOWN_GROUP_KEY
+      let group = map.get(key)
+      if (!group) {
+        group = {
+          key,
+          title: value || unknownLabel,
+          musics: [],
+          sortValue: value ? Number(value) || 0 : 0,
+        }
+        map.set(key, group)
       }
-      map.set(key, group)
+      group.musics.push(music)
     }
-    group.musics.push(music)
   }
 
   const groups = [...map.values()]
