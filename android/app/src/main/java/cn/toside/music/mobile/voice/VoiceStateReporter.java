@@ -14,8 +14,19 @@ public class VoiceStateReporter {
   private static String lastState;
   /** 最近一次上报的播放状态，供 AIDL 查询回包使用。 */
   private static boolean lastPlaying;
+  /** 最近一次上报的曲名 / 艺人，供语音查询回包使用。 */
+  private static String lastTitle = "";
+  private static String lastArtist = "";
 
   private VoiceStateReporter() {
+  }
+
+  public static String getLastTitle() {
+    return lastTitle;
+  }
+
+  public static String getLastArtist() {
+    return lastArtist;
   }
 
   public static boolean isLastPlaying() {
@@ -30,6 +41,8 @@ public class VoiceStateReporter {
     if (state.equals(lastState)) return;
     lastState = state;
     lastPlaying = playing;
+    lastTitle = title;
+    lastArtist = tags;
 
     try {
       Intent intent = new Intent(VoiceRegistrar.ACTION_NOTIFY_STATE);

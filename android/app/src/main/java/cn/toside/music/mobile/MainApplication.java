@@ -20,6 +20,7 @@ import cn.toside.music.mobile.local.TagPackage;
 import cn.toside.music.mobile.userApi.UserApiPackage;
 import cn.toside.music.mobile.utils.UtilsPackage;
 import cn.toside.music.mobile.voice.VoicePackage;
+import cn.toside.music.mobile.voice.BydVoiceBridge;
 import cn.toside.music.mobile.voice.VoiceRegistrar;
 import cn.toside.music.mobile.voice.VoiceWakeReceiver;
 

@@ -52,6 +52,7 @@ public class VoiceModule extends ReactContextBaseJavaModule {
   @ReactMethod
   public void reregisterVoice() {
     VoiceRegistrar.register(getContext());
+    BydVoiceBridge.restart(getContext());
   }
 
   @ReactMethod

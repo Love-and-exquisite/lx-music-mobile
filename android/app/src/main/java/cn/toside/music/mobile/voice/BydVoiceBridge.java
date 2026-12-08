@@ -114,12 +114,26 @@ public final class BydVoiceBridge {
     }
   }
 
+  /** 强制重连（手动「重新注册」时调用）。 */
+  public static synchronized void restart(Context context) {
+    if (context != null && appContext == null) appContext = context.getApplicationContext();
+    try {
+      if (bindRequested && appContext != null) appContext.unbindService(CONN);
+    } catch (Exception ignored) {
+    }
+    remote = null;
+    callback = null;
+    registered = false;
+    bindRequested = false;
+    start(context);
+  }
+
   private static void registerRemote() {
     BydMediaAidl r = remote;
     if (r == null || appContext == null) return;
     String pkg = appContext.getPackageName();
     try {
-      r.register(PKG_ASSISTANT, pkg, MEDIA_TYPES, LISTENER.asBinder());
+      r.register(PKG_ASSISTANT, pkg, MEDIA_TYPES, LISTENER);
       registered = true;
       Log.i(TAG, "registered pkg=" + pkg);
       VoiceDiagnostics.recordAction(appContext, "aidl", "register ok pkg=" + pkg);
@@ -208,7 +222,9 @@ public final class BydVoiceBridge {
 
   private static void replyQuery() {
     int playStatus = VoiceStateReporter.isLastPlaying() ? 1 : 2;
-    sendResult("{\"mediaType\":1,\"mediaSource\":1,\"playStatus\":" + playStatus + "}");
+    sendResult("{\"mediaType\":1,\"mediaSource\":1,\"playStatus\":" + playStatus
+      + ",\"name\":\"" + escapeJson(VoiceStateReporter.getLastTitle())
+      + "\",\"artist\":\"" + escapeJson(VoiceStateReporter.getLastArtist()) + "\"}");
   }
 
   /** 兼容 SDK 的两种回包：AIDL callback（若助手设置过）和 AUTOVOICE_COMMON_RESULT 广播。 */
@@ -233,6 +249,11 @@ public final class BydVoiceBridge {
     } catch (Exception e) {
       Log.w(TAG, "broadcast reply failed", e);
     }
+  }
+
+  private static String escapeJson(String s) {
+    if (s == null) return "";
+    return s.replace("\\", "\\\\").replace("\"", "\\\"");
   }
 
   private static String truncate(String s, int max) {

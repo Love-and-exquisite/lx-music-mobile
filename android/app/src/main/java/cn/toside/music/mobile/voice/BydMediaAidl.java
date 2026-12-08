@@ -29,7 +29,7 @@ public final class BydMediaAidl implements IInterface {
     return remote;
   }
 
-  @Override
+  @SuppressWarnings("unused")
   public String getInterfaceDescriptor() {
     return DESCRIPTOR;
   }

@@ -23,7 +23,7 @@ public final class BydMediaCallback implements IInterface {
     return remote;
   }
 
-  @Override
+  @SuppressWarnings("unused")
   public String getInterfaceDescriptor() {
     return DESCRIPTOR;
   }
