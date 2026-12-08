@@ -126,7 +126,7 @@ export default memo(() => {
                   {
                     diag?.probes
                       ? (
-                          <Text size={10} color={theme['c-350']} numberOfLines={10} style={styles.diagLine}>
+                          <Text size={10} color={theme['c-350']} numberOfLines={18} style={styles.diagLine}>
                             {t('setting_voice_diag_probes')}: {diag.probes}
                           </Text>
                         )
