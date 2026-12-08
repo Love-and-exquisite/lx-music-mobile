@@ -124,6 +124,15 @@ export default memo(() => {
                       : null
                   }
                   {
+                    diag?.aidl
+                      ? (
+                          <Text size={10} color={theme['c-350']} numberOfLines={2} style={styles.diagLine}>
+                            {t('setting_voice_diag_aidl')}: {diag.aidl}
+                          </Text>
+                        )
+                      : null
+                  }
+                  {
                     diag?.probes
                       ? (
                           <Text size={10} color={theme['c-350']} numberOfLines={18} style={styles.diagLine}>

@@ -76,6 +76,8 @@ public class MainApplication extends NavigationApplication {
     // 与参考 APK 一致：进程一启动就向车机语音注册，并在屏幕点亮/解锁时重新注册，
     // 之后每 5 分钟再注册一次（车机语音侧会清理过期注册）。
     VoiceRegistrar.register(this);
+    // 车机助手的媒体接入走 AIDL：绑定 com.byd.autovoice 的 BYDMediaService 并注册自己。
+    BydVoiceBridge.start(this);
     try {
       IntentFilter wakeFilter = new IntentFilter();
       wakeFilter.addAction("android.intent.action.SCREEN_ON");

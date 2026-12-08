@@ -47,6 +47,7 @@ export interface VoiceDiagnostics {
   log?: string
   targets?: string
   probes?: string
+  aidl?: string
 }
 
 const nativeVoice: VoiceNativeModule | undefined = NativeModules.VoiceModule
@@ -146,7 +147,7 @@ const handleSearchPlay = async(keyword?: string | null, artist?: string | null) 
   }
 
   // 2) 在线音源兜底
-  const source = settingState.setting['search.temp_source'] ?? 'kw'
+  const source = (settingState.setting as any)['search.temp_source'] ?? 'kw'
   log.info(`voice search play: ${text} (${source})`)
   const result = await searchOnline(text, source)
   if (!result.length) {

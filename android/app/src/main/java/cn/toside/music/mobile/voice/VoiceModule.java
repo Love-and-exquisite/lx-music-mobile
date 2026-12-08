@@ -85,6 +85,7 @@ public class VoiceModule extends ReactContextBaseJavaModule {
       map.putString("log", VoiceDiagnostics.readLog(ctx, 4000));
       map.putString("targets", VoiceDiagnostics.describeTargets(ctx));
       map.putString("probes", VoiceProbe.describe(ctx));
+      map.putString("aidl", BydVoiceBridge.isRegistered() ? "registered" : "not-registered");
       promise.resolve(map);
     } catch (Exception e) {
       promise.reject(e);

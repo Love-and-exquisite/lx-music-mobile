@@ -50,5 +50,6 @@ public class VoiceRegistrar {
     } catch (Exception e) {
       Log.w(TAG, "register failed", e);
     }
+    BydVoiceBridge.start(context);
   }
 }

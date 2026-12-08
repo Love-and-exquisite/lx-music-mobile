@@ -169,7 +169,7 @@ public class VoiceReceiver extends BroadcastReceiver {
     }
   }
 
-  private static void dispatch(Context context, String type, String keyword, String artist,
+  public static void dispatch(Context context, String type, String keyword, String artist,
                                String playerAction) {
     Log.i(TAG, "dispatch: type=" + type + ", keyword=" + keyword + ", artist=" + artist
       + ", cmd=" + playerAction);

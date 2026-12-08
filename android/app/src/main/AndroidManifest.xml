@@ -133,7 +133,18 @@
       </activity>
 
       <!-- BYD 车机语音: 广播接收器 -->
-      <receiver
+        <receiver
+      android:name=".voice.BydMediaCommandReceiver"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="com.byd.action.AUTOVOICE_MEDIA_REGISTER" />
+        <action android:name="com.byd.action.AUTOVOICE_COMMON_CONTROL" />
+        <action android:name="com.byd.action.AUTOVOICE_COMMON_OPERATION" />
+        <action android:name="com.byd.action.AUTOVOICE_COMMON_QUERY" />
+      </intent-filter>
+    </receiver>
+
+<receiver
         android:name=".voice.VoiceReceiver"
         android:exported="true">
         <intent-filter>
