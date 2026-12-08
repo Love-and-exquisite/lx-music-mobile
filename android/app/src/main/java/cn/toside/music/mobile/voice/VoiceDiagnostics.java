@@ -105,6 +105,27 @@ public final class VoiceDiagnostics {
    *
    * 用于判断“注册广播发出去没人收”（目标包不存在/包名不匹配）还是“对方收了但不派发”。
    */
+  /** 助手用 Intent(action=android.intent.category.APP_MUSIC) 枚举音乐应用，检查本应用是否命中。 */
+  private static String musicEnumeration(Context ctx) {
+    try {
+      android.content.Intent intent = new android.content.Intent("android.intent.category.APP_MUSIC");
+      java.util.List<android.content.pm.ResolveInfo> list =
+          ctx.getPackageManager().queryIntentActivities(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+      StringBuilder names = new StringBuilder();
+      boolean hit = false;
+      for (android.content.pm.ResolveInfo ri : list) {
+        String pkg = ri.activityInfo != null ? ri.activityInfo.packageName : null;
+        if (pkg == null) continue;
+        if (pkg.equals(ctx.getPackageName())) hit = true;
+        if (names.length() > 0) names.append(", ");
+        names.append(pkg);
+      }
+      return (hit ? "命中 " : "未命中 ") + "(" + names + ")";
+    } catch (Throwable t) {
+      return "error: " + t;
+    }
+  }
+
   public static String describeTargets(Context ctx) {
     if (ctx == null) return "";
     StringBuilder sb = new StringBuilder();
@@ -112,6 +133,7 @@ public final class VoiceDiagnostics {
     sb.append("\nFUNCTION_UPDATE receivers: ").append(resolvers(ctx, "com.byd.action.FUNCTION_UPDATE"));
     sb.append("\nAUTOVOICE_SEARCH receivers: ").append(resolvers(ctx, "com.byd.action.AUTOVOICE_SEARCH"));
     sb.append("\nbyd/voice packages: ").append(bydPackages(ctx));
+    sb.append("\nAPP_MUSIC 枚举: ").append(musicEnumeration(ctx));
     return sb.toString();
   }
 
