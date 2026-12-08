@@ -3,6 +3,7 @@ package cn.toside.music.mobile.voice;
 import android.os.Binder;
 import android.os.IBinder;
 import android.os.Parcel;
+import android.os.RemoteException;
 import android.util.Log;
 
 /**
@@ -37,7 +38,7 @@ public class BydMediaListenerStub extends Binder {
   }
 
   @Override
-  protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
+  protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
     switch (code) {
       case INTERFACE_TRANSACTION:
         if (reply != null) reply.writeString(DESCRIPTOR);
