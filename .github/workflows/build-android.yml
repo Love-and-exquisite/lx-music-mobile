@@ -32,6 +32,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -45,6 +48,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # 需要完整 tag 历史来生成「上个版本以来的修改备注」
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -126,6 +133,47 @@ jobs:
           echo "APK=$APK"
           "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$APK" | head -n 5 || true
           "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$APK" || true
+
+      - name: Read version
+        id: ver
+        run: |
+          set -e
+          VER=$(node -p "require('./package.json').version")
+          CODE=$(node -p "require('./package.json').versionCode")
+          echo "name=$VER" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Generate release notes
+        run: |
+          set -e
+          PREV=$(git tag --sort=-creatordate | grep -E '^v[0-9]' | head -n1 || true)
+          if [ -n "$PREV" ]; then
+            echo "从上一个版本 $PREV 以来的修改："
+            git log "$PREV"..HEAD --pretty=format:'- %s' > release-notes.md
+          else
+            echo "首次发布："
+            git log -n 30 --pretty=format:'- %s' > release-notes.md
+          fi
+          {
+            echo ""
+            echo "---"
+            echo "版本：v${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.code }}"
+            echo "ABI：${{ env.ARCH }}"
+            echo ""
+            echo "安装说明：下载 arm64-v8a 版 APK 安装即可；车机语音相关功能见仓库 docs/BYD-ADAPTATION.md。"
+          } >> release-notes.md
+          cat release-notes.md
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.code }}
+          name: v${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.code }}
+          body_path: release-notes.md
+          files: android/app/build/outputs/apk/release/*.apk
+          fail_on_unmatched_files: true
+          make_latest: true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

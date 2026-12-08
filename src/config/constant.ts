@@ -98,7 +98,8 @@ export const storageDataPrefixOld = {
   notificationTipEnable: '@notification_tip_enable',
 } as const
 
-export const APP_PROVIDER_NAME = 'cn.toside.music.mobile.provider'
+// 与 android/app/build.gradle 的 applicationId 保持一致（本项目默认伪装为 com.netease.cloudmusic.iot）
+export const APP_PROVIDER_NAME = 'com.netease.cloudmusic.iot.provider'
 
 
 export const NAV_MENUS = [

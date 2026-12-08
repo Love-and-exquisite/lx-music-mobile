@@ -340,3 +340,52 @@ CI 里对应工作流的 `appId` 输入框。注意：换包名后可与参考 A
 - `eq`、`lanImport` 两个非 BYD 模块未移植。
 - 语音点歌依赖在线搜索源（`设置 → 搜索 → 默认音源`），本地音乐播放不依赖网络。
 - 本地音乐以「文件夹镜像」方式管理：在 `local` 列表里手动增删的歌曲，下次扫描会被覆盖。
+
+
+---
+
+## 六、自动发布与自动更新（GitHub Release）
+
+### 1. 发布：push 即出包 + 自动写 Release
+
+`.github/workflows/build-android.yml` 在 push 到 `main`（或手动触发）时：
+
+1. 构建 arm64-v8a release APK；
+2. 读取 `package.json` 的 `version` / `versionCode`，生成 tag `v{version}-{versionCode}`（例如 `v1.9.4-144`）；
+3. 用「上一个 tag 以来的 commit 标题」生成更新备注（首次发布取最近 30 条）；
+4. 调 `softprops/action-gh-release` 发布 Release，并把两个 APK（arm64-v8a / universal）作为 asset 上传；
+5. 同时保留 Actions artifact，方便临时下载。
+
+所以日常发版只需要：改代码 → 改 `versionCode`（+1）→ push。
+
+### 2. 更新：App 内「检查更新」直接读 GitHub Release
+
+`src/utils/version.js` 已改为：
+
+- 请求 `https://api.github.com/repos/Love-and-exquisite/lx-music-mobile/releases/latest`；
+- `tag_name`（如 `v1.9.4-144`）去掉前缀 `v` 即为新版本号，`body` 即更新说明；
+- 下载时在该 Release 的 assets 中按本机 ABI 找 `*-{abi}.apk`（找不到退回 `*-universal.apk`），用 `browser_download_url` 下载；
+- 下载完成调用 `installApk(path, APP_PROVIDER_NAME)` 拉起系统安装器。
+
+版本比较用 `src/utils/compareVer`，因此 `1.9.4-143 < 1.9.4-144` 能正确判断；
+当前版本字符串来自 `src/config/globalData.ts` 的 `process.versions.app = ${version}-${versionCode}`。
+
+### 3. 关键前置条件（别踩坑）
+
+- **FileProvider authority 必须等于 applicationId + ".provider"**：
+  `src/config/constant.ts` 的 `APP_PROVIDER_NAME` 已改为 `com.netease.cloudmusic.iot.provider`，
+  与 `AndroidManifest.xml` 中 `android:authorities="${applicationId}.provider"` 对齐。
+  如果改了 `-PappId=xxx`，这里要同步改，否则安装器会抛 FileProvider 找不到 authority。
+- AndroidManifest 需保留 `REQUEST_INSTALL_PACKAGES`（已存在），
+  且首次安装时用户要允许「安装未知应用」。
+- 仓库需为 **public**（本仓库是 public，App 才能不带 token 调 GitHub API）；私有仓库需在 App 里配 token。
+- GitHub API 匿名限流为 60 次/小时/IP，正常使用足够。
+
+### 4. 手动验证
+
+```bash
+# 看最新 release 的 tag 和 asset
+curl -s https://api.github.com/repos/Love-and-exquisite/lx-music-mobile/releases/latest | grep -E '"tag_name"|"name"|browser_download_url'
+```
+
+在车机上：`设置 → 关于/版本 → 检查更新`，应显示新版本号与更新备注，点下载→安装即可。

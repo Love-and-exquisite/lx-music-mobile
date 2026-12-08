@@ -1,8 +1,19 @@
 import { httpGet } from '@/utils/request'
-import { author, name } from '../../package.json'
 import { downloadFile, stopDownload, temporaryDirectoryPath } from '@/utils/fs'
 import { getSupportedAbis, installApk } from '@/utils/nativeModules/utils'
 import { APP_PROVIDER_NAME } from '@/config/constant'
+
+// 更新源改为本项目自己的 GitHub Release（由 CI 在每次构建后自动发布）
+const GITHUB_OWNER = 'Love-and-exquisite'
+const GITHUB_REPO = 'lx-music-mobile'
+const apiLatestRelease = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`
+const apiReleaseByTag = tag => `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/tags/${tag}`
+const apiOptions = {
+  timeout: 15000,
+  headers: {
+    Accept: 'application/vnd.github+json',
+  },
+}
 
 const abis = [
   'arm64-v8a',
@@ -12,24 +23,10 @@ const abis = [
   'universal',
 ]
 
-const address = [
-  [`https://raw.githubusercontent.com/${author.name}/${name}/master/publish/version.json`, 'direct'],
-  ['https://registry.npmjs.org/lx-music-mobile-version-info/latest', 'npm'],
-  [`https://cdn.jsdelivr.net/gh/${author.name}/${name}/publish/version.json`, 'direct'],
-  [`https://fastly.jsdelivr.net/gh/${author.name}/${name}/publish/version.json`, 'direct'],
-  [`https://gcore.jsdelivr.net/gh/${author.name}/${name}/publish/version.json`, 'direct'],
-  ['https://registry.npmmirror.com/lx-music-mobile-version-info/latest', 'npm'],
-  ['https://gitee.com/lyswhut/lx-music-mobile-versions/raw/master/version.json', 'direct'],
-  ['http://cdn.stsky.cn/lx-music/mobile/version.json', 'direct'],
-]
-
-
 const request = async(url, retryNum = 0) => {
   return new Promise((resolve, reject) => {
-    httpGet(url, {
-      timeout: 10000,
-    }, (err, resp, body) => {
-      if (err || resp.statusCode != 200) {
+    httpGet(url, apiOptions, (err, resp, body) => {
+      if (err || resp.statusCode != 200 || !body) {
         ++retryNum >= 3
           ? reject(err || new Error(resp.statusMessage || resp.statusCode))
           : request(url, retryNum).then(resolve).catch(reject)
@@ -38,39 +35,25 @@ const request = async(url, retryNum = 0) => {
   })
 }
 
-const getDirectInfo = async(url) => {
-  return request(url).then(info => {
-    if (info.version == null) throw new Error('failed')
-    return info
-  })
-}
+// 缓存最近一次拿到的 release，下载时直接复用
+let latestRelease = null
 
-const getNpmPkgInfo = async(url) => {
-  return request(url).then(json => {
-    if (!json.versionInfo) throw new Error('failed')
-    const info = JSON.parse(json.versionInfo)
-    if (info.version == null) throw new Error('failed')
-    return info
-  })
-}
+const parseTag = tag => String(tag || '').replace(/^v/i, '')
 
-export const getVersionInfo = async(index = 0) => {
-  const [url, source] = address[index]
-  let promise
-  switch (source) {
-    case 'direct':
-      promise = getDirectInfo(url)
-      break
-    case 'npm':
-      promise = getNpmPkgInfo(url)
-      break
+const getReleaseInfo = async(url) => {
+  const release = await request(url)
+  if (!release || !release.tag_name) throw new Error('failed')
+  latestRelease = release
+  return {
+    version: parseTag(release.tag_name),
+    // release 正文即本次构建的修改备注
+    desc: release.body || '',
+    history: [],
   }
+}
 
-  return promise.catch(async(err) => {
-    index++
-    if (index >= address.length) throw err
-    return getVersionInfo(index)
-  })
+export const getVersionInfo = async() => {
+  return getReleaseInfo(apiLatestRelease)
 }
 
 const getTargetAbi = async() => {
@@ -80,13 +63,35 @@ const getTargetAbi = async() => {
   }
   return abis[abis.length - 1]
 }
+
+const findApkAsset = (release, abi) => {
+  const assets = (release && release.assets) || []
+  const suffix = `-${abi}.apk`
+  return assets.find(asset => asset.name && asset.name.endsWith(suffix)) ||
+    assets.find(asset => asset.name && asset.name.endsWith('-universal.apk')) ||
+    assets.find(asset => asset.name && asset.name.endsWith('.apk'))
+}
+
+const getReleaseForVersion = async(version) => {
+  if (latestRelease && parseTag(latestRelease.tag_name) === version) return latestRelease
+  return request(apiReleaseByTag('v' + version))
+}
+
 let downloadJobId = null
 const noop = (total, download) => {}
 let apkSavePath
 
 export const downloadNewVersion = async(version, onDownload = noop) => {
   const abi = await getTargetAbi()
-  const url = `https://github.com/${author.name}/${name}/releases/download/v${version}/${name}-v${version}-${abi}.apk`
+  let release
+  try {
+    release = await getReleaseForVersion(version)
+  } catch (err) {
+    throw new Error('failed to get release')
+  }
+  const asset = findApkAsset(release, abi)
+  if (!asset || !asset.browser_download_url) throw new Error('no apk asset in release')
+  const url = asset.browser_download_url
   let savePath = temporaryDirectoryPath + '/lx-music-mobile.apk'
 
   if (downloadJobId) stopDownload(downloadJobId)

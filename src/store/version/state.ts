@@ -1,4 +1,4 @@
-import { version } from '../../../package.json'
+import { version, versionCode } from '../../../package.json'
 
 export interface ProgressInfo {
   total: number
@@ -29,7 +29,8 @@ export interface InitState {
 const state: InitState = {
   showModal: false,
   versionInfo: {
-    version,
+    // 带上 versionCode，才能和 GitHub release tag（v1.9.4-143）正确比较
+    version: `${version}-${versionCode}`,
     newVersion: null,
     showModal: false,
     reCheck: false,
