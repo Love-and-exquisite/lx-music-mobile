@@ -49,6 +49,7 @@ public class VoiceReceiver extends BroadcastReceiver {
   public static final String ACTION_KUWO_JUMP = "cn.kuwo.kwmusicauto.action.JUMP";
   public static final String ACTION_KUWO_RANDOM_PLAY = "cn.kuwo.kwmusicauto.action.RANDOM_PLAY_MUSIC";
   public static final String ACTION_KUWO_PAGE_OPERATION = "cn.kuwo.kwmusicauto.action.PAGE_OPERATION";
+  public static final String ACTION_COMMON_RESULT = "com.byd.action.AUTOVOICE_COMMON_RESULT";
   public static final String ACTION_KUWO_MEDIA_BUTTON = "cn.kuwo.kwmusicauto.action.MEDIA_BUTTON";
   public static final String ACTION_KUWO_CAR_ACTIONS = "cn.kuwo.music.car.actions";
 

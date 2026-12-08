@@ -203,26 +203,35 @@ public final class BydVoiceBridge {
   }
 
   private static void replyOk(String kind) {
-    Context ctx = appContext;
-    BydMediaCallback cb = callback;
-    if (cb == null || ctx == null) return;
-    try {
-      cb.reply(ctx.getPackageName(), "{\"code\":0,\"msg\":\"ok\"}");
-    } catch (Exception e) {
-      Log.w(TAG, "reply ok failed", e);
-    }
+    sendResult("{\"code\":0,\"msg\":\"ok\"}");
   }
 
   private static void replyQuery() {
-    Context ctx = appContext;
-    BydMediaCallback cb = callback;
-    if (cb == null || ctx == null) return;
     int playStatus = VoiceStateReporter.isLastPlaying() ? 1 : 2;
-    String json = "{\"mediaType\":1,\"mediaSource\":1,\"playStatus\":" + playStatus + "}";
+    sendResult("{\"mediaType\":1,\"mediaSource\":1,\"playStatus\":" + playStatus + "}");
+  }
+
+  /** 兼容 SDK 的两种回包：AIDL callback（若助手设置过）和 AUTOVOICE_COMMON_RESULT 广播。 */
+  private static void sendResult(String json) {
+    Context ctx = appContext;
+    if (ctx == null) return;
+    BydMediaCallback cb = callback;
+    if (cb != null) {
+      try {
+        cb.reply(ctx.getPackageName(), json);
+      } catch (Exception e) {
+        Log.w(TAG, "aidl reply failed", e);
+      }
+    }
     try {
-      cb.reply(ctx.getPackageName(), json);
+      Intent reply = new Intent(VoiceReceiver.ACTION_COMMON_RESULT);
+      reply.setPackage(PKG_ASSISTANT);
+      reply.addFlags(32); // FLAG_INCLUDE_STOPPED_PACKAGES
+      reply.putExtra("mediaApp", ctx.getPackageName());
+      reply.putExtra("result", json);
+      ctx.sendBroadcast(reply);
     } catch (Exception e) {
-      Log.w(TAG, "reply query failed", e);
+      Log.w(TAG, "broadcast reply failed", e);
     }
   }
 
