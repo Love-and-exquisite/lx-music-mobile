@@ -85,6 +85,27 @@ APK 相比上游新增的 Java 包：`voice`（10 个类，BYD 语音适配）�
 - **发测试广播**：向自己发一条 `ACTION_MEDIA_BUTTON`，若「最近指令」随即变成 `android.intent.action.MEDIA_BUTTON`，说明「广播 → 原生接收器 → JS」链路是通的，问题一定在“车机没有把指令发给我们”。
 - 注册时会同时发一次**不指定包名**的 `FUNCTION_UPDATE`，兼容把接收器装在其它系统应用里的固件。
 
+### AIDL 媒体注册（关键，第二轮）
+
+只发广播是不够的。参考 APK 与车机助手 `com.byd.autovoice`（v15.3.140.x）之间的真实协议是 AIDL：
+
+1. App 绑定助手的 `com.byd.autovoice_function.function.media.api.control.BYDMediaService`
+   （action `com.byd.action.AUTOVOICE_MEDIA_REGISTER`）。
+2. 绑定成功后调用 `IBydMediaAIDL.P2(\"com.byd.autovoice\", 本应用包名, mediaTypes[], listener)` 注册。
+   助手会把它记进 `ThirdMusicDaoManger`（第三方音乐应用表），**没注册就不会被派发指令**，
+   表现为「打开音乐」时车机说"网络不好"。
+3. 指令通过我们实现的 `IBydMediaListener` 直接回调（`v0` 控制 / `D4` 操作 / `F0` 查询），
+   也可走广播 `com.byd.action.AUTOVOICE_COMMON_CONTROL|OPERATION|QUERY`（本项目两条路都实现）。
+4. 回包：AIDL `IBydMediaCallback.H0(包名, JSON)`，或广播 `com.byd.action.AUTOVOICE_COMMON_RESULT`
+   （extras `mediaApp` / `result`，flag 32）。查询类回 `{"mediaType":1,"mediaSource":1,"playStatus":1|2,"name":..,"artist":..}`。
+
+实现文件（`android/app/src/main/java/cn/toside/music/mobile/voice/`）：
+`BydMediaAidl.java`（注册代理）、`BydMediaListenerStub.java`（指令回调）、`BydMediaCallback.java`（回包）、
+`BydVoiceBridge.java`（绑定/注册/分发/回包）、`BydMediaCommandReceiver.java`（广播兜底）。
+
+排查入口：设置 → 列表设置 → 车机语音，「AIDL 媒体注册」显示 `registered` 说明注册成功；
+「最近指令」出现 `aidl-control` / `aidl-operation` 说明助手真的在给我们发指令。
+
 ### versionCode 与升级
 
 参考 APK 的 `versionCode` 是 **132003**（`versionName` 1.0.32）。如果车机上装过那个包，再用 `versionCode` 更低的包覆盖安装会被系统拒绝（`INSTALL_FAILED_VERSION_DOWNGRADE`），表现是“装了但还是旧行为”。
