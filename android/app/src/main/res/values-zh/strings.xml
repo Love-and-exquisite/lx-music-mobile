@@ -1,4 +1,4 @@
 <resources>
     <!-- 车机语音助手按应用名匹配（UpLoadAppDictUtil 会把应用名上传云端建词典），中文名需与“音乐”一致 -->
-    <string name="app_name">音乐</string>
+    <string name="app_name">络雪音乐</string>
 </resources>
