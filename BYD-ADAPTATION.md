@@ -106,6 +106,23 @@ APK 相比上游新增的 Java 包：`voice`（10 个类，BYD 语音适配）�
 排查入口：设置 → 列表设置 → 车机语音，「AIDL 媒体注册」显示 `registered` 说明注册成功；
 「最近指令」出现 `aidl-control` / `aidl-operation` 说明助手真的在给我们发指令。
 
+### MediaBrowserService（第三轮）
+
+AIDL 注册成功后，如果「打开音乐」仍然回退到车机自带播放器，说明助手只把本应用当成"可控制对象"，
+而没有当成"可拉起的媒体应用"。车机侧判断一个应用是不是媒体应用的另一个硬指标是它有没有声明
+`android.media.browse.MediaBrowserService`（系统媒体中心、QQ音乐车机版等都声明了）。
+
+- 新增 `voice/BydMediaBrowserService.java`：`MediaBrowserServiceCompat` + `MediaSessionCompat`，
+  `onGetRoot` 返回 `lx_root`，`onLoadChildren` 返回一个「本地音乐」可浏览节点；
+  `onGetRoot / onLoadChildren` 的调用会写进「车机语音」日志（`mediaBrowserService: onGetRoot:<包名>`）。
+- `AndroidManifest.xml` 声明 `<service android:name=".voice.BydMediaBrowserService" android:exported="true">`，
+  intent-filter 为 `android.media.browse.MediaBrowserService`。
+- 依赖 `androidx.media:media:1.7.0`。
+- 探测面板的 `media browse svc` 行会显示 `self=yes/no`，用来确认系统是否已经把我们算进媒体浏览器服务列表。
+
+排查顺序建议：`AIDL 媒体注册: registered` → `media browse svc self=yes` → 「最近指令」里出现
+`aidl-control` / `aidl-operation` / `aidl-query` → 语音说「打开音乐」能直接拉起本应用。
+
 ### versionCode 与升级
 
 参考 APK 的 `versionCode` 是 **132003**（`versionName` 1.0.32）。如果车机上装过那个包，再用 `versionCode` 更低的包覆盖安装会被系统拒绝（`INSTALL_FAILED_VERSION_DOWNGRADE`），表现是“装了但还是旧行为”。
