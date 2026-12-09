@@ -59,6 +59,12 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Restore debug keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
