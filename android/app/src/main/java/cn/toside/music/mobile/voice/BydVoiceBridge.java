@@ -25,6 +25,12 @@ public final class BydVoiceBridge {
   public static final String PKG_ASSISTANT = "com.byd.autovoice";
   public static final String ACTION_REGISTER = "com.byd.action.AUTOVOICE_MEDIA_REGISTER";
 
+  /** 车机语音引擎/助手「拉起应用」类广播（不同固件叫法不同，全部监听）。 */
+  public static final String ACTION_APP_LAUNCH = "com.byd.action.VOICE_ENGINE_APP_LAUNCH";
+  public static final String ACTION_TTS_APP_LAUNCH = "com.byd.action.TTS_APP_LAUNCH";
+  public static final String ACTION_FULL_SCREEN = "com.byd.action.AUTOVOICE_FULL_SCREEN";
+  public static final String ACTION_OPEN_LIST = "com.byd.action.AUTOVOICE_OPEN_LIST";
+
   public static final String ACTION_COMMON_CONTROL = "com.byd.action.AUTOVOICE_COMMON_CONTROL";
   public static final String ACTION_COMMON_OPERATION = "com.byd.action.AUTOVOICE_COMMON_OPERATION";
   public static final String ACTION_COMMON_QUERY = "com.byd.action.AUTOVOICE_COMMON_QUERY";
@@ -158,6 +164,14 @@ public final class BydVoiceBridge {
       start(context);
       return;
     }
+    if (ACTION_APP_LAUNCH.equals(action) || ACTION_TTS_APP_LAUNCH.equals(action)
+      || ACTION_FULL_SCREEN.equals(action) || ACTION_OPEN_LIST.equals(action)) {
+      String target = intent.getStringExtra("EXTRA_PACKAGE_NAME");
+      if (target == null) target = intent.getStringExtra("packageName");
+      VoiceDiagnostics.recordAction(context, "appLaunch", action + "|target=" + target + "|" + summarizeExtras(intent));
+      launchSelf(context);
+      return;
+    }
     if (ACTION_COMMON_CONTROL.equals(action)) {
       handle("control", intent.getStringExtra(EXTRA_CONTROL_METHOD), intent.getStringExtra(EXTRA_CONTROL_PARAM));
     } else if (ACTION_COMMON_OPERATION.equals(action)) {
@@ -167,8 +181,45 @@ public final class BydVoiceBridge {
     }
   }
 
-  private static void handle(String kind, String method, String param) {
-    String m = method == null ? "" : method.trim();
+  /** 被助手/引擎点名后，自己把主界面拉起来。 */
+  private static void launchSelf(Context context) {
+    Context ctx = context;
+    if (ctx == null) ctx = appContext;
+    if (ctx == null) return;
+    try {
+      Intent intent = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+      if (intent == null) {
+        Log.w(TAG, "launch intent null for " + ctx.getPackageName());
+        return;
+      }
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+        | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+        | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+      ctx.startActivity(intent);
+      Log.i(TAG, "launch self by voice broadcast");
+    } catch (Exception e) {
+      Log.w(TAG, "launch self failed", e);
+      VoiceDiagnostics.recordAction(ctx, "appLaunch", "failed " + e);
+    }
+  }
+
+  private static String summarizeExtras(Intent intent) {
+    StringBuilder sb = new StringBuilder();
+    try {
+      java.util.Set<String> keys = intent.getExtras() == null ? null : intent.getExtras().keySet();
+      if (keys == null) return "";
+      for (String k : keys) {
+        Object v = intent.getExtras().get(k);
+        if (sb.length() > 0) sb.append(';');
+        sb.append(k).append('=').append(v == null ? "" : String.valueOf(v));
+        if (sb.length() > 180) break;
+      }
+    } catch (Exception ignored) {
+    }
+    return truncate(sb.toString(), 180);
+  }
+
+  private static void handle(String kind, String method, String param) {    String m = method == null ? "" : method.trim();
     String p = param == null ? "" : param.trim();
     Context ctx = appContext;
     Log.i(TAG, "aidl " + kind + " method=" + m + " param=" + p);

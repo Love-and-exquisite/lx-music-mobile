@@ -145,6 +145,10 @@
         <action android:name="com.byd.action.AUTOVOICE_COMMON_CONTROL" />
         <action android:name="com.byd.action.AUTOVOICE_COMMON_OPERATION" />
         <action android:name="com.byd.action.AUTOVOICE_COMMON_QUERY" />
+        <action android:name="com.byd.action.VOICE_ENGINE_APP_LAUNCH" />
+        <action android:name="com.byd.action.TTS_APP_LAUNCH" />
+        <action android:name="com.byd.action.AUTOVOICE_FULL_SCREEN" />
+        <action android:name="com.byd.action.AUTOVOICE_OPEN_LIST" />
       </intent-filter>
     </receiver>
 
