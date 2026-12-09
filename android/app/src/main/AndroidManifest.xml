@@ -145,10 +145,24 @@
         <action android:name="com.byd.action.AUTOVOICE_COMMON_CONTROL" />
         <action android:name="com.byd.action.AUTOVOICE_COMMON_OPERATION" />
         <action android:name="com.byd.action.AUTOVOICE_COMMON_QUERY" />
-        <action android:name="com.byd.action.VOICE_ENGINE_APP_LAUNCH" />
-        <action android:name="com.byd.action.TTS_APP_LAUNCH" />
-        <action android:name="com.byd.action.AUTOVOICE_FULL_SCREEN" />
-        <action android:name="com.byd.action.AUTOVOICE_OPEN_LIST" />
+      </intent-filter>
+    </receiver>
+
+      <receiver
+        android:name=".voice.VoiceSniffReceiver"
+        android:exported="true">
+        <intent-filter>
+          <action android:name="com.byd.action.VOICE_ENGINE_APP_LAUNCH" />
+          <action android:name="com.byd.action.TTS_APP_LAUNCH" />
+          <action android:name="com.byd.action.AUTOVOICE_FULL_SCREEN" />
+          <action android:name="com.byd.action.AUTOVOICE_OPEN_LIST" />
+          <action android:name="com.byd.action.AUTOVOICE_CLOSE_APP" />
+          <action android:name="com.byd.action.AUTOVOICE_CLOSE_LIST" />
+          <action android:name="com.byd.action.AUTOVOICE_OPEN_LYRIC" />
+          <action android:name="com.byd.action.AUTOVOICE_CLOSE_LYRIC" />
+          <action android:name="com.byd.action.AUTOVOICE_CMD_RESULT" />
+          <action android:name="com.byd.action.AUTOVOICE_DEFINITION_SET" />
+          <action android:name="com.byd.action.AUTOVOICE_QUIT" />
       </intent-filter>
     </receiver>
 

@@ -182,7 +182,7 @@ public final class BydVoiceBridge {
   }
 
   /** 被助手/引擎点名后，自己把主界面拉起来。 */
-  private static void launchSelf(Context context) {
+  static void launchSelf(Context context) {
     Context ctx = context;
     if (ctx == null) ctx = appContext;
     if (ctx == null) return;
@@ -203,8 +203,7 @@ public final class BydVoiceBridge {
     }
   }
 
-  private static String summarizeExtras(Intent intent) {
-    StringBuilder sb = new StringBuilder();
+  private static String summarizeExtras(Intent intent) {    StringBuilder sb = new StringBuilder();
     try {
       java.util.Set<String> keys = intent.getExtras() == null ? null : intent.getExtras().keySet();
       if (keys == null) return "";
@@ -217,6 +216,17 @@ public final class BydVoiceBridge {
     } catch (Exception ignored) {
     }
     return truncate(sb.toString(), 180);
+  }
+
+  /** 供诊断接收器使用：把 intent 的 extras 压成一行。 */
+  static String summarize(Intent intent) {
+    return summarizeExtras(intent);
+  }
+
+  /** 是否是「拉起应用」类动作。 */
+  static boolean isLaunchAction(String action) {
+    return ACTION_APP_LAUNCH.equals(action) || ACTION_TTS_APP_LAUNCH.equals(action)
+      || ACTION_FULL_SCREEN.equals(action) || ACTION_OPEN_LIST.equals(action);
   }
 
   private static void handle(String kind, String method, String param) {    String m = method == null ? "" : method.trim();
