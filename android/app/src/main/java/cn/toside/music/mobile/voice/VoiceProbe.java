@@ -61,6 +61,7 @@ public final class VoiceProbe {
       }
       sb.append("voice pkgs: ").append(describeVoicePackages(pm));
       sb.append("\nmedia browse svc: ").append(describeMediaBrowsers(pm));
+      sb.append("\nmedia svc decl: ").append(BydMediaBrowserService.describeDeclaration(ctx));
       return sb.toString();
     } catch (Exception e) {
       return "";

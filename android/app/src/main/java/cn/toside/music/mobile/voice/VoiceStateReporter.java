@@ -44,6 +44,9 @@ public class VoiceStateReporter {
     lastTitle = title;
     lastArtist = tags;
 
+    // 同步给 MediaSession，车机侧查询播放状态时能读到真实值
+    BydMediaBrowserService.updatePlaybackState(playing, title, tags);
+
     try {
       Intent intent = new Intent(VoiceRegistrar.ACTION_NOTIFY_STATE);
       intent.setPackage(VoiceRegistrar.PACKAGE_BYD);
