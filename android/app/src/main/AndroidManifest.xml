@@ -205,6 +205,15 @@
         </intent-filter>
       </receiver>
 
+      <!-- BYD 杞︽満濯掍綋娴忚鍣ㄦ湇鍔★細璁╁獟浣撲腑蹇?璇煶璇嗗埆鍒版湰搴旂敤鏄爣鍑嗗獟浣撳簲鐢?-->
+      <service
+        android:name=".voice.BydMediaBrowserService"
+        android:exported="true">
+        <intent-filter>
+          <action android:name="android.media.browse.MediaBrowserService" />
+        </intent-filter>
+      </service>
+
       <!-- Define a FileProvider for API24+ -->
       <!-- note this is the authority name used by other modules like rn-fetch-blob, easy to have conflicts -->
       <provider

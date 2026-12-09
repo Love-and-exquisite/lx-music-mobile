@@ -128,12 +128,14 @@ public final class VoiceProbe {
       }
       if (list == null || list.isEmpty()) return "0";
       Set<String> names = new LinkedHashSet<>();
+      boolean selfBrowser = false;
       for (ResolveInfo info : list) {
         if (info == null || info.serviceInfo == null) continue;
         names.add(info.serviceInfo.packageName);
+        if (info.serviceInfo.packageName.equals("com.netease.cloudmusic.iot")) selfBrowser = true;
         if (names.size() >= 6) break;
       }
-      return list.size() + " (" + join(names) + ")";
+      return list.size() + (selfBrowser ? " (self=yes)" : " (self=no)") + " (" + join(names) + ")";
     } catch (Exception e) {
       return "err";
     }
