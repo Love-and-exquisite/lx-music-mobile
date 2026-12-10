@@ -61,6 +61,7 @@ public final class VoiceProbe {
       }
       sb.append("voice pkgs: ").append(describeVoicePackages(pm));
       sb.append("\nmedia browse svc: ").append(describeMediaBrowsers(pm));
+      sb.append("\nmusic apps: ").append(describeAppMusicApps(pm));
       sb.append("\nmedia svc decl: ").append(BydMediaBrowserService.describeDeclaration(ctx));
       return sb.toString();
     } catch (Exception e) {
@@ -118,6 +119,26 @@ public final class VoiceProbe {
   }
 
   /** 车机上提供 MediaBrowserService 的应用（语音助手通常通过它发现/控制播放器）。 */
+  private static String describeAppMusicApps(PackageManager pm) {
+    try {
+      Intent intent = new Intent(Intent.ACTION_MAIN);
+      intent.addCategory("android.intent.category.APP_MUSIC");
+      List<ResolveInfo> list = pm.queryIntentActivities(intent, 0);
+      if (list == null || list.isEmpty()) return "0 (self=no)";
+      Set<String> names = new LinkedHashSet<>();
+      boolean self = false;
+      for (ResolveInfo info : list) {
+        if (info == null || info.activityInfo == null) continue;
+        String pkg = info.activityInfo.packageName;
+        names.add(pkg);
+        if ("com.netease.cloudmusic.iot".equals(pkg)) self = true;
+      }
+      return list.size() + (self ? " (self=yes)" : " (self=no)") + " (" + join(names) + ")";
+    } catch (Throwable e) {
+      return "err " + e;
+    }
+  }
+
   private static String describeMediaBrowsers(PackageManager pm) {
     try {
       Intent intent = new Intent("android.media.browse.MediaBrowserService");

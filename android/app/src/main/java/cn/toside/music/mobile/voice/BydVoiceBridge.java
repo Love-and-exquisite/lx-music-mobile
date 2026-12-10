@@ -229,6 +229,28 @@ public final class BydVoiceBridge {
       || ACTION_FULL_SCREEN.equals(action) || ACTION_OPEN_LIST.equals(action);
   }
 
+  /** 从助手传来的参数里抽取歌名/歌手：参数可能是 JSON，也可能是纯文本。 */
+  private static String[] extractKeyword(String param) {
+    String p = param == null ? "" : param.trim();
+    if (p.isEmpty()) return null;
+    String keyword = null;
+    String artist = null;
+    if (p.startsWith("{") && p.endsWith("}")) {
+      try {
+        org.json.JSONObject obj = new org.json.JSONObject(p);
+        for (String k : new String[]{"keyword", "query", "songName", "song", "name", "text", "word", "title", "content"}) {
+          if (obj.has(k) && obj.optString(k, "").trim().length() > 0) { keyword = obj.optString(k).trim(); break; }
+        }
+        for (String k : new String[]{"artist", "singer", "singerName", "artistName"}) {
+          if (obj.has(k) && obj.optString(k, "").trim().length() > 0) { artist = obj.optString(k).trim(); break; }
+        }
+      } catch (Throwable ignored) {
+      }
+    }
+    if (keyword == null) keyword = p;
+    return new String[]{keyword, artist};
+  }
+
   private static void handle(String kind, String method, String param) {    String m = method == null ? "" : method.trim();
     String p = param == null ? "" : param.trim();
     Context ctx = appContext;
@@ -247,10 +269,12 @@ public final class BydVoiceBridge {
     } else if (looksLikeOpen(lower)) {
       VoiceReceiver.dispatch(ctx, "openApp", null, null, null);
     } else if (looksLikeSearch(lower)) {
-      VoiceReceiver.dispatch(ctx, "searchPlay", p.isEmpty() ? null : p, null, null);
+      String[] kw = extractKeyword(p);
+      VoiceReceiver.dispatch(ctx, "searchPlay", kw == null ? null : kw[0], kw == null ? null : kw[1], null);
     } else if (!p.isEmpty()) {
       // 未知方法但带了内容，按「搜这首歌」处理，最大化成功率
-      VoiceReceiver.dispatch(ctx, "searchPlay", p, null, null);
+      String[] kw = extractKeyword(p);
+      VoiceReceiver.dispatch(ctx, "searchPlay", kw == null ? null : kw[0], kw == null ? null : kw[1], null);
     } else {
       VoiceReceiver.dispatch(ctx, "openApp", null, null, null);
     }
@@ -278,7 +302,7 @@ public final class BydVoiceBridge {
   }
 
   private static void replyOk(String kind) {
-    sendResult("{\"code\":0,\"msg\":\"ok\"}");
+    sendResult("{\"code\":12,\"msg\":\"ok\"}");
   }
 
   private static void replyQuery() {
