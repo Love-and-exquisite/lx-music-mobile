@@ -150,6 +150,7 @@
   "setting_voice_diag_register_btn": "重新註冊",
   "setting_voice_diag_targets": "目標檢測",
   "setting_voice_diag_probes": "廣播探測",
+  "setting_voice_diag_log": "最近日誌",
   "setting_voice_diag_test": "傳送測試廣播",
   "setting_voice_diag_hint": "車機提示「網路不好」時，先手動開啟本應用一次再試；仍失敗請把上面的日誌發給開發者。",
   "list_select_local_file_empty_tip": "沒有在目前資料夾中發現歌曲",

@@ -147,8 +147,8 @@ export default memo(() => {
                   {
                     diag?.log
                       ? (
-                          <Text size={10} color={theme['c-350']} numberOfLines={8} style={styles.diagLine}>
-                            {diag.log}
+                          <Text size={10} color={theme['c-350']} numberOfLines={18} style={styles.diagLine}>
+                            {`${t('setting_voice_diag_log')}\n${diag.log.split('\n').slice(-12).reverse().join('\n')}`}
                           </Text>
                         )
                       : null

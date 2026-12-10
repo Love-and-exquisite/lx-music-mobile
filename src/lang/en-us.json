@@ -150,6 +150,7 @@
   "setting_voice_diag_register_btn": "Re-register",
   "setting_voice_diag_targets": "Targets",
   "setting_voice_diag_probes": "Broadcast probe",
+  "setting_voice_diag_log": "Recent log",
   "setting_voice_diag_test": "Test broadcast",
   "setting_voice_diag_hint": "If the head unit reports the network is unavailable, open this app once and retry; if it still fails, send the log above to the developer.",
   "list_select_local_file_empty_tip": "No songs found in current folder",
