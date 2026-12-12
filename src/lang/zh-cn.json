@@ -576,5 +576,5 @@
   "setting_voice_a11y_state": "无障碍抢答",
   "setting_voice_a11y_on": "已开启",
   "setting_voice_a11y_off": "未开启",
-  "setting_voice_a11y_tip": "开启后，小迪屏幕上的「播放/搜索 XXX」会被本应用读走并直接搜索播放（需要手动在系统「无障碍」里授权）。"
+  "setting_voice_a11y_tip": "若点击按钮没有反应，说明车机隐藏了无障碍入口：请手动到「设置 → 系统 → 无障碍 / 辅助功能」里开启「LX Music」。"
 }

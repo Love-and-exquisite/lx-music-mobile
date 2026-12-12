@@ -76,7 +76,22 @@ public class VoiceModule extends ReactContextBaseJavaModule {
   /** 打开系统「无障碍」设置页。 */
   @ReactMethod
   public void openAccessibilitySettings() {
-    VoiceAccessibilityService.openSettings(getContext());
+    final android.content.Context ctx = getContext();
+    final String result = VoiceAccessibilityService.openSettings(ctx);
+    VoiceDiagnostics.recordAction(ctx, "a11y-open", result);
+    if (result.startsWith("fail:")) {
+      new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+        @Override
+        public void run() {
+          try {
+            android.widget.Toast.makeText(ctx,
+                "没有找到系统无障碍设置页，请手动到 设置 → 系统 → 无障碍 里开启「LX Music」",
+                android.widget.Toast.LENGTH_LONG).show();
+          } catch (Throwable ignored) {
+          }
+        }
+      });
+    }
   }
 
   /** 无障碍抢答服务是否已开启。 */

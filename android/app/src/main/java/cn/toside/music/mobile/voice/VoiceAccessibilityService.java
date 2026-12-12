@@ -151,13 +151,24 @@ public class VoiceAccessibilityService extends AccessibilityService {
     }
   }
 
-  public static void openSettings(Context ctx) {
-    try {
-      Intent intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-      ctx.startActivity(intent);
-    } catch (Throwable e) {
-      Log.w(TAG, "open settings failed", e);
+  /** 依次尝试打开无障碍设置页 / 系统设置页，返回结果用于诊断。 */
+  public static String openSettings(Context ctx) {
+    String last = "";
+    String[] actions = new String[] {
+        Settings.ACTION_ACCESSIBILITY_SETTINGS,
+        Settings.ACTION_SETTINGS,
+    };
+    for (String action : actions) {
+      try {
+        Intent intent = new Intent(action);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        ctx.startActivity(intent);
+        return "ok:" + action;
+      } catch (Throwable e) {
+        last = e.getClass().getSimpleName();
+        Log.w(TAG, "open settings failed: " + action, e);
+      }
     }
+    return "fail:" + last;
   }
 }
