@@ -150,7 +150,7 @@ const GroupItem = memo(({ item, onPress }: {
 const Cover = memo(({ uri }: { uri: string | null }) => {
   const theme = useTheme()
   if (uri) {
-    return <Image source={{ uri }} style={styles.cover} resizeMode="cover" />
+    return <Image source={{ uri }} style={styles.cover} resizeMode="cover" resizeMethod="resize" fadeDuration={0} />
   }
   return (
     <View style={{ ...styles.cover, backgroundColor: theme['c-primary-alpha-200'], alignItems: 'center', justifyContent: 'center' }}>

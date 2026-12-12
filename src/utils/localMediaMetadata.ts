@@ -1,4 +1,5 @@
-import { temporaryDirectoryPath, readDir, unlink, extname, type FileType } from '@/utils/fs'
+import { temporaryDirectoryPath, readDir, unlink, extname, existsFile, type FileType } from '@/utils/fs'
+import { getData, saveData } from '@/plugins/storage'
 import { readPic as _readPic } from 'react-native-local-media-metadata'
 export {
   type MusicMetadata,
@@ -10,7 +11,6 @@ export {
   writeLyric,
 } from 'react-native-local-media-metadata'
 
-let cleared = false
 const picCachePath = temporaryDirectoryPath + '/local-media-metadata'
 
 // 部分车机/U 盘的文件提供方不会返回 mimeType，这里补一份扩展名兜底
@@ -95,14 +95,92 @@ export const scanAudioFiles = async(dirPath: string, options: ScanAudioFilesOpti
   return result
 }
 
-const clearPicCache = async() => {
+// 封面缓存索引：重启后仍可直接命中，避免重新从音频文件解码封面导致列表卡顿/封面空白
+const picIndexKey = '@local_pic_index_v1'
+const picIndex = new Map<string, string>()
+let picIndexLoaded: Promise<void> | null = null
+let picIndexSaveTimer: ReturnType<typeof setTimeout> | null = null
+let picActiveCount = 0
+const picWaitQueue: Array<() => void> = []
+const PIC_MAX_CONCURRENCY = 2
+const PIC_INDEX_MAX = 5000
+
+const loadPicIndex = async() => {
+  if (!picIndexLoaded) {
+    picIndexLoaded = (async() => {
+      try {
+        const data = await getData<Record<string, string>>(picIndexKey)
+        if (data) {
+          for (const key of Object.keys(data)) {
+            if (picIndex.size >= PIC_INDEX_MAX) break
+            const value = data[key]
+            if (typeof value === 'string') picIndex.set(key, value)
+          }
+        }
+      } catch {}
+    })()
+  }
+  await picIndexLoaded
+}
+
+const savePicIndex = () => {
+  if (picIndexSaveTimer) clearTimeout(picIndexSaveTimer)
+  picIndexSaveTimer = setTimeout(() => {
+    picIndexSaveTimer = null
+    const data: Record<string, string> = {}
+    let count = 0
+    for (const [key, value] of picIndex) {
+      if (count++ >= PIC_INDEX_MAX) break
+      data[key] = value
+    }
+    void saveData(picIndexKey, data).catch(() => {})
+  }, 2000)
+}
+
+const acquirePicSlot = () => {
+  if (picActiveCount < PIC_MAX_CONCURRENCY) {
+    picActiveCount++
+    return Promise.resolve()
+  }
+  return new Promise<void>(resolve => {
+    picWaitQueue.push(resolve)
+  })
+}
+
+const releasePicSlot = () => {
+  const next = picWaitQueue.shift()
+  if (next) next()
+  else picActiveCount--
+}
+
+/**
+ * 清空封面缓存（仅在用户主动清理缓存时调用；启动时不再自动清空）
+ */
+export const clearPicCache = async() => {
+  picIndex.clear()
   await unlink(picCachePath)
-  cleared = true
+  await saveData(picIndexKey, {}).catch(() => {})
 }
 
 export const readPic = async(dirPath: string): Promise<string> => {
-  if (!cleared) await clearPicCache()
-  return _readPic(dirPath, picCachePath)
+  await loadPicIndex()
+  const cached = picIndex.get(dirPath)
+  if (cached) {
+    const exists = await existsFile(cached).catch(() => false)
+    if (exists) return cached
+    picIndex.delete(dirPath)
+  }
+  await acquirePicSlot()
+  try {
+    const pic = await _readPic(dirPath, picCachePath)
+    if (pic && picIndex.size < PIC_INDEX_MAX) {
+      picIndex.set(dirPath, pic)
+      savePicIndex()
+    }
+    return pic
+  } finally {
+    releasePicSlot()
+  }
 }
 
 // export interface MusicMetadata {
