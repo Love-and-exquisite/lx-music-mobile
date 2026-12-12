@@ -11,6 +11,7 @@ import { getData, saveData } from '@/plugins/storage'
 import { log } from '@/utils/log'
 import { toast } from '@/utils/tools'
 import { resetLocalScanProgress, setLocalScanProgress } from './progress'
+import { setLocalScanMetrics } from './metrics'
 
 const LOCAL_MUSIC_INITED_KEY = '@local_music_inited'
 /** 上次完成扫描的时间戳，用于避免每次冷启动都重扫 */
@@ -179,6 +180,8 @@ const readMusicInfos = async(files: FileType[], cache: MetaCache) => {
   const errorPaths: string[] = []
   const total = files.length
   let done = 0
+  let readCount = 0
+  let cachedCount = 0
   let lastFlushAt = 0
   let flushChain: Promise<unknown> = Promise.resolve()
 
@@ -203,7 +206,9 @@ const readMusicInfos = async(files: FileType[], cache: MetaCache) => {
       // 缓存里若是「primary:Music/xxx」这类无效歌名则视为未命中，重新读取
       if (cached && cached.m === mtime && cached.s === size && !isInvalidMusicName(cached.music.name)) {
         musics.set(file.path, cached.music)
+        cachedCount++
       } else {
+        readCount++
         const { info, tags } = await readFullMetadata(file.path)
         if (info) {
           const music = buildLocalMusicInfo(file.path, info, tags)
@@ -224,7 +229,7 @@ const readMusicInfos = async(files: FileType[], cache: MetaCache) => {
   await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, files.length) }, worker))
   flush(true)
   await flushChain
-  return { musics, errorPaths }
+  return { musics, errorPaths, readCount, cachedCount }
 }
 
 /**
@@ -237,6 +242,7 @@ export const scanLocalMusic = async(folder: string, isSilent: boolean = false) =
   setFetchingListStatus(LOCAL_LIST_ID, true)
   setLocalScanProgress({ phase: 'scanning', found: 0, dirs: 0, currentDir: folder })
   let success = false
+  const scanStartedAt = Date.now()
   try {
     log.info(`scan local music folder: ${folder}`)
     const files = await scanAudioFiles(folder, {
@@ -244,7 +250,8 @@ export const scanLocalMusic = async(folder: string, isSilent: boolean = false) =
         reportScanProgress(found, scannedDirs, currentDir)
       },
     })
-    log.info(`scan local music finished: ${files.length} audio files`)
+    const scanMs = Date.now() - scanStartedAt
+    log.info(`scan local music finished: ${files.length} audio files in ${scanMs}ms`)
     if (!files.length) {
       resetLocalScanProgress()
       if (!isSilent) toast(global.i18n.t('list_local_music_empty_tip'), 'long')
@@ -256,7 +263,9 @@ export const scanLocalMusic = async(folder: string, isSilent: boolean = false) =
 
     setLocalScanProgress({ phase: 'reading', total: files.length, done: 0, failed: 0 })
     const cache = await getMetaCache()
-    const { musics, errorPaths } = await readMusicInfos(files, cache)
+    const readStartedAt = Date.now()
+    const { musics, errorPaths, readCount, cachedCount } = await readMusicInfos(files, cache)
+    const readMs = Date.now() - readStartedAt
     const result = files.map(file => musics.get(file.path) ?? buildLocalMusicInfoByFilePath(file.path))
     await overwriteListMusics(LOCAL_LIST_ID, result)
 
@@ -267,6 +276,15 @@ export const scanLocalMusic = async(folder: string, isSilent: boolean = false) =
       if (item) nextCache[file.path] = item
     }
     await saveMetaCache(nextCache)
+    setLocalScanMetrics({
+      startedAt: scanStartedAt,
+      scanMs,
+      readMs,
+      total: files.length,
+      readCount,
+      cachedCount,
+      failed: errorPaths.length,
+    })
     success = true
 
     if (errorPaths.length) {

@@ -576,5 +576,15 @@
   "setting_voice_a11y_state": "無障礙搶答",
   "setting_voice_a11y_on": "已開啟",
   "setting_voice_a11y_off": "未開啟",
-  "setting_voice_a11y_tip": "若點擊按鈕沒有反應，代表車機隱藏了無障礙入口：請手動到「設定 → 系統 → 無障礙 / 輔助功能」中開啟「LX Music」。"
+  "setting_voice_a11y_tip": "若點擊按鈕沒有反應，代表車機隱藏了無障礙入口：請手動到「設定 → 系統 → 無障礙 / 輔助功能」中開啟「LX Music」。",
+  "setting_local_music_perf": "效能",
+  "setting_local_music_perf_last": "上次掃描",
+  "setting_local_music_perf_unit": "首",
+  "setting_local_music_perf_cached": "快取命中",
+  "setting_local_music_perf_read": "讀標籤",
+  "setting_local_music_perf_failed": "失敗",
+  "setting_local_music_perf_time": "耗時",
+  "setting_local_music_perf_scan": "遍歷",
+  "setting_local_music_perf_readtime": "讀標籤",
+  "setting_local_music_perf_none": "還沒有掃描記錄，重新掃描後這裡會顯示耗時與快取命中情況。"
 }

@@ -9,6 +9,7 @@ import { useI18n } from '@/lang'
 import { useSettingValue } from '@/store/setting/hook'
 import { updateSetting } from '@/core/common'
 import { rescanLocalMusic, selectLocalMusicFolder } from '@/core/local'
+import { useLocalScanMetrics } from '@/core/local/metrics'
 import {
   getVoiceDiagnostics,
   isAccessibilityEnabled,
@@ -30,6 +31,7 @@ export default memo(() => {
   const isShowVoiceTip = useSettingValue('voice.isShowTip')
   const [diag, setDiag] = useState<VoiceDiagnostics | null>(null)
   const [a11yOn, setA11yOn] = useState(false)
+  const scanMetrics = useLocalScanMetrics()
 
   const refreshDiag = useCallback(async() => {
     if (!isVoiceSupported) return
@@ -100,6 +102,20 @@ export default memo(() => {
         <View style={styles.tipRow}>
           <Text size={11} color={theme['c-350']}>{t('setting_local_music_group_tip')}</Text>
         </View>
+      </Section>
+      <Section title={t('setting_local_music_perf')}>
+        <Text size={11} color={theme['c-350']}>
+          {scanMetrics.total
+            ? `${t('setting_local_music_perf_last')}: ${scanMetrics.total} ${t('setting_local_music_perf_unit')} · ${t('setting_local_music_perf_cached')} ${scanMetrics.cachedCount} · ${t('setting_local_music_perf_read')} ${scanMetrics.readCount} · ${t('setting_local_music_perf_failed')} ${scanMetrics.failed}`
+            : t('setting_local_music_perf_none')}
+        </Text>
+        {scanMetrics.total
+          ? (
+              <Text size={11} color={theme['c-350']} style={styles.diagLine}>
+                {`${t('setting_local_music_perf_time')}: ${t('setting_local_music_perf_scan')} ${(scanMetrics.scanMs / 1000).toFixed(1)}s · ${t('setting_local_music_perf_readtime')} ${(scanMetrics.readMs / 1000).toFixed(1)}s`}
+              </Text>
+            )
+          : null}
       </Section>
       {
         isVoiceSupported

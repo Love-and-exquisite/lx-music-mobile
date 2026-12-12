@@ -576,5 +576,15 @@
   "setting_voice_a11y_state": "Accessibility takeover",
   "setting_voice_a11y_on": "Enabled",
   "setting_voice_a11y_off": "Disabled",
-  "setting_voice_a11y_tip": "If the button does nothing, the head unit hides the accessibility entry: enable \"LX Music\" manually under Settings → System → Accessibility."
+  "setting_voice_a11y_tip": "If the button does nothing, the head unit hides the accessibility entry: enable \"LX Music\" manually under Settings → System → Accessibility.",
+  "setting_local_music_perf": "Performance",
+  "setting_local_music_perf_last": "Last scan",
+  "setting_local_music_perf_unit": "songs",
+  "setting_local_music_perf_cached": "cache hits",
+  "setting_local_music_perf_read": "tags read",
+  "setting_local_music_perf_failed": "failed",
+  "setting_local_music_perf_time": "Duration",
+  "setting_local_music_perf_scan": "scan",
+  "setting_local_music_perf_readtime": "read tags",
+  "setting_local_music_perf_none": "No scan yet. Rescan to see timings and cache hit counts."
 }

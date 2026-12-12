@@ -576,5 +576,15 @@
   "setting_voice_a11y_state": "无障碍抢答",
   "setting_voice_a11y_on": "已开启",
   "setting_voice_a11y_off": "未开启",
-  "setting_voice_a11y_tip": "若点击按钮没有反应，说明车机隐藏了无障碍入口：请手动到「设置 → 系统 → 无障碍 / 辅助功能」里开启「LX Music」。"
+  "setting_voice_a11y_tip": "若点击按钮没有反应，说明车机隐藏了无障碍入口：请手动到「设置 → 系统 → 无障碍 / 辅助功能」里开启「LX Music」。",
+  "setting_local_music_perf": "性能",
+  "setting_local_music_perf_last": "上次扫描",
+  "setting_local_music_perf_unit": "首",
+  "setting_local_music_perf_cached": "缓存命中",
+  "setting_local_music_perf_read": "读标签",
+  "setting_local_music_perf_failed": "失败",
+  "setting_local_music_perf_time": "耗时",
+  "setting_local_music_perf_scan": "遍历",
+  "setting_local_music_perf_readtime": "读标签",
+  "setting_local_music_perf_none": "还没有扫描记录，重新扫描后这里会显示耗时与缓存命中情况。"
 }
