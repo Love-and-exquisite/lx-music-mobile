@@ -63,6 +63,7 @@ public final class VoiceProbe {
       sb.append("\nmedia browse svc: ").append(describeMediaBrowsers(pm));
       sb.append("\nmusic apps: ").append(describeAppMusicApps(pm));
       sb.append("\nmedia svc decl: ").append(BydMediaBrowserService.describeDeclaration(ctx));
+      sb.append("\na11y: ").append(VoiceAccessibilityService.isEnabled(ctx) ? "enabled" : "disabled");
       return sb.toString();
     } catch (Exception e) {
       return "";

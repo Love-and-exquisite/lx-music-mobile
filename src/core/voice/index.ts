@@ -36,6 +36,8 @@ interface VoiceNativeModule {
   reregisterVoice: () => void
   reportState: (playing: boolean, title: string, artist: string) => void
   getDiagnostics?: () => Promise<VoiceDiagnostics>
+  openAccessibilitySettings?: () => void
+  isAccessibilityEnabled?: () => Promise<boolean>
   testCommand?: () => void
 }
 
@@ -336,6 +338,20 @@ export const reregisterVoice = () => {
 }
 
 /** 读取原生侧的语音链路诊断信息（注册时间 / 最近收到的广播 / 滚动日志）。 */
+export const openAccessibilitySettings = () => {
+  nativeVoice?.openAccessibilitySettings?.()
+}
+
+export const isAccessibilityEnabled = async(): Promise<boolean> => {
+  if (!nativeVoice?.isAccessibilityEnabled) return false
+  try {
+    return await nativeVoice.isAccessibilityEnabled()
+  } catch (err: any) {
+    log.error('isAccessibilityEnabled error: ' + (err?.message ?? String(err)))
+    return false
+  }
+}
+
 export const getVoiceDiagnostics = async(): Promise<VoiceDiagnostics | null> => {  if (!nativeVoice?.getDiagnostics) return null
   try {
     return await nativeVoice.getDiagnostics()

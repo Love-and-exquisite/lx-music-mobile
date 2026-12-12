@@ -73,6 +73,22 @@ public class VoiceModule extends ReactContextBaseJavaModule {
     }
   }
 
+  /** 打开系统「无障碍」设置页。 */
+  @ReactMethod
+  public void openAccessibilitySettings() {
+    VoiceAccessibilityService.openSettings(getContext());
+  }
+
+  /** 无障碍抢答服务是否已开启。 */
+  @ReactMethod
+  public void isAccessibilityEnabled(Promise promise) {
+    try {
+      promise.resolve(VoiceAccessibilityService.isEnabled(getContext()));
+    } catch (Exception e) {
+      promise.reject(e);
+    }
+  }
+
   /** 语音链路诊断信息，供设置页展示。 */
   @ReactMethod
   public void getDiagnostics(Promise promise) {

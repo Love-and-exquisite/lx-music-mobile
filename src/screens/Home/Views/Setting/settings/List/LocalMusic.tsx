@@ -11,7 +11,9 @@ import { updateSetting } from '@/core/common'
 import { rescanLocalMusic, selectLocalMusicFolder } from '@/core/local'
 import {
   getVoiceDiagnostics,
+  isAccessibilityEnabled,
   isVoiceSupported,
+  openAccessibilitySettings,
   reregisterVoice,
   setVoiceTipEnabled,
   testVoiceCommand,
@@ -27,6 +29,7 @@ export default memo(() => {
   const isAutoScan = useSettingValue('localMusic.isAutoScan')
   const isShowVoiceTip = useSettingValue('voice.isShowTip')
   const [diag, setDiag] = useState<VoiceDiagnostics | null>(null)
+  const [a11yOn, setA11yOn] = useState(false)
 
   const refreshDiag = useCallback(async() => {
     if (!isVoiceSupported) return
@@ -36,6 +39,11 @@ export default memo(() => {
   useEffect(() => {
     void refreshDiag()
   }, [refreshDiag])
+
+  useEffect(() => {
+    if (!isVoiceSupported) return
+    void isAccessibilityEnabled().then(setA11yOn)
+  }, [])
 
   const handleSelectFolder = () => {
     requestAnimationFrame(() => {
@@ -66,6 +74,11 @@ export default memo(() => {
     void refreshDiag()
   }
 
+  const handleA11y = () => {
+    openAccessibilitySettings()
+    setTimeout(() => { void isAccessibilityEnabled().then(setA11yOn) }, 800)
+  }
+
   const registerText = diag?.lastRegister ? diag.lastRegister : t('setting_voice_diag_none')
   const actionText = diag?.lastAction
     ? `${diag.lastAction}${diag.lastActionAt ? `  ${diag.lastActionAt}` : ''}`
@@ -94,6 +107,7 @@ export default memo(() => {
               <Section title={t('setting_voice')}>
                 <CheckBoxItem check={isShowVoiceTip} onChange={setShowVoiceTip} label={t('setting_voice_show_tip')} />
                 <View style={styles.buttonRow}>
+                  <Button onPress={handleA11y}>{t('setting_voice_a11y_open')}</Button>
                   <Button onPress={handleReregister}>{t('setting_voice_diag_register_btn')}</Button>
                   <Button onPress={handleRefreshDiag}>{t('setting_voice_diag_refresh')}</Button>
                   <Button onPress={handleTestCommand}>{t('setting_voice_diag_test')}</Button>
@@ -141,6 +155,12 @@ export default memo(() => {
                         )
                       : null
                   }
+                  <Text size={11} color={theme['c-350']} style={styles.diagLine}>
+                    {t('setting_voice_a11y_state')}: {a11yOn ? t('setting_voice_a11y_on') : t('setting_voice_a11y_off')}
+                  </Text>
+                  <Text size={10} color={theme['c-350']} style={styles.diagLine}>
+                    {t('setting_voice_a11y_tip')}
+                  </Text>
                   <Text size={11} color={theme['c-350']} style={styles.diagLine}>
                     {t('setting_voice_diag_hint')}
                   </Text>

@@ -571,5 +571,10 @@
   "version_title_new": "🌟 New version found 🌟",
   "version_title_unknown": "❓ Failed to get the latest version information ❓",
   "version_title_update": "🚀 App update 🚀",
-  "setting_voice_diag_aidl": "AIDL registration"
+  "setting_voice_diag_aidl": "AIDL registration",
+  "setting_voice_a11y_open": "Enable accessibility takeover",
+  "setting_voice_a11y_state": "Accessibility takeover",
+  "setting_voice_a11y_on": "Enabled",
+  "setting_voice_a11y_off": "Disabled",
+  "setting_voice_a11y_tip": "When enabled, \"play/search XXX\" shown on the BYD assistant screen is captured by this app and played from local music (requires granting accessibility permission in system settings)."
 }

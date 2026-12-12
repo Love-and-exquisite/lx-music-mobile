@@ -571,5 +571,10 @@
   "version_title_new": "🌟 发现新版本 🌟",
   "version_title_unknown": "❓ 获取最新版本信息失败 ❓",
   "version_title_update": "🚀 软件更新 🚀",
-  "setting_voice_diag_aidl": "AIDL 媒体注册"
+  "setting_voice_diag_aidl": "AIDL 媒体注册",
+  "setting_voice_a11y_open": "开启无障碍抢答",
+  "setting_voice_a11y_state": "无障碍抢答",
+  "setting_voice_a11y_on": "已开启",
+  "setting_voice_a11y_off": "未开启",
+  "setting_voice_a11y_tip": "开启后，小迪屏幕上的「播放/搜索 XXX」会被本应用读走并直接搜索播放（需要手动在系统「无障碍」里授权）。"
 }
