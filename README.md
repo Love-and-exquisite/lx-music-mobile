@@ -21,6 +21,8 @@
 >
 > 详细说明、语音协议表、编译（含 GitHub Actions 一键出包）与包名切换方法见
 > **[BYD-ADAPTATION.md](./BYD-ADAPTATION.md)**。
+>
+> 想把自己的 App 也接进小迪语音？看 **[docs/BYD-VOICE-INTEGRATION.md](./docs/BYD-VOICE-INTEGRATION.md)**（架构、指令表、最小接入清单、调试方法）。
 
 ## 说明
 
