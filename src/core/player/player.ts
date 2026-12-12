@@ -20,6 +20,7 @@ import {
   removeTempPlayList,
 } from '@/core/player/tempPlayList'
 import { getMusicUrl, getPicPath, getLyricInfo } from '@/core/music'
+import { preloadImage } from '@/utils/imagePreload'
 import { requestMsg } from '@/utils/message'
 import { getRandom } from '@/utils/common'
 import { filterList } from './utils'
@@ -173,6 +174,7 @@ const handleRestorePlay = async(restorePlayInfo: LX.Player.SavedPlayInfo) => {
       playerState.loadErrorPicUrl == url
     ) return
     setMusicInfo({ pic: url })
+    preloadImage(url)
     global.app_event.picUpdated()
   })
 
@@ -205,6 +207,7 @@ const debouncePlay = debounceBackgroundTimer((musicInfo: LX.Player.PlayMusic) =>
       playerState.musicInfo.pic == url ||
       playerState.loadErrorPicUrl == url) return
     setMusicInfo({ pic: url })
+    preloadImage(url)
     global.app_event.picUpdated()
   })
 

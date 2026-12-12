@@ -13,6 +13,7 @@ export interface ImageProps extends ViewProps {
   url?: string | number | null
   cache?: boolean
   resizeMode?: ComponentProps<typeof FastImage>['resizeMode']
+  resizeMethod?: ComponentProps<typeof FastImage>['resizeMethod']
   onError?: (url: string | number) => void
 }
 
@@ -34,7 +35,7 @@ const EmptyPic = memo(({ style, nativeID }: { style: ImageProps['style'], native
   )
 })
 
-const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, nativeID }: ImageProps) => {
+const Image = memo(({ url, cache, resizeMode = 'cover', resizeMethod, style, onError, nativeID }: ImageProps) => {
   const [isError, setError] = useState(false)
   const handleError = useCallback(() => {
     setError(true)
@@ -63,6 +64,7 @@ const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, nativeID
             }}
             onError={handleError}
             resizeMode={resizeMode}
+            resizeMethod={resizeMethod}
             nativeID={nativeID}
           />
         )
@@ -70,6 +72,7 @@ const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, nativeID
 }, (prevProps, nextProps) => {
   return prevProps.url == nextProps.url &&
     prevProps.style == nextProps.style &&
+    prevProps.resizeMethod == nextProps.resizeMethod &&
     prevProps.nativeID == nextProps.nativeID
 })
 
