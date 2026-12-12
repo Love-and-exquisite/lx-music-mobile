@@ -104,7 +104,9 @@ public class VoiceReceiver extends BroadcastReceiver {
     VoiceDiagnostics.recordAction(context, action, summarizeExtras(extras));
 
     if (VoiceSettings.isTipEnabled(context)) {
-      showToast(context, "语音指令已到: " + (action == null ? "(无action)" : action));
+      String brief = summarizeExtras(extras);
+      if (brief != null && brief.length() > 90) brief = brief.substring(0, 90) + "…";
+      showToast(context, "语音指令已到: " + (action == null ? "(无action)" : action) + (brief == null || brief.isEmpty() ? "" : " " + brief));
     }
 
     if (action == null) return;
@@ -114,13 +116,18 @@ public class VoiceReceiver extends BroadcastReceiver {
     } else if (ACTION_AUTOVOICE_SEARCH.equals(action) || ACTION_AUTOVOICE_SEARCH_PLUS.equals(action)) {
       String keyword = extras == null ? null : extras.getString(EXTRA_KEYWORDS_SEARCH);
       String artist = extras == null ? null : extras.getString(EXTRA_ARTIST_SEARCH);
-      if (keyword != null && !keyword.trim().isEmpty()) {
-        String query = stripPlayPrefix(keyword.trim());
-        if (!query.isEmpty()) {
-          dispatch(context, TYPE_SEARCH_PLAY, query, trimSinger(artist), null);
-        } else {
-          dispatchKeywordFallback(context, artist);
-        }
+      if (keyword == null || keyword.trim().isEmpty()) {
+        // 小迪的 extras 键名可能与本应用预期不同，这里对所有 String 型 extras 做一次兜底解析
+        keyword = extractQuery(extras);
+      }
+      if (artist == null || artist.trim().isEmpty()) {
+        artist = extractSinger(extras);
+      }
+      String query = keyword == null ? null : stripPlayPrefix(keyword.trim());
+      VoiceDiagnostics.recordAction(context, "search-parse",
+        "keyword=" + (keyword == null ? "null" : keyword) + ";artist=" + (artist == null ? "null" : artist));
+      if (query != null && !query.isEmpty()) {
+        dispatch(context, TYPE_SEARCH_PLAY, query, trimSinger(artist), null);
       } else {
         dispatchKeywordFallback(context, artist);
       }
@@ -273,7 +280,14 @@ public class VoiceReceiver extends BroadcastReceiver {
   }
 
   private static boolean isSystemValue(String value) {
-    return value.startsWith("cn.kuwo") || value.startsWith("com.kuwo") || value.startsWith("http");
+    if (value == null) return true;
+    String v = value.trim();
+    if (v.isEmpty()) return true;
+    if (v.equals("true") || v.equals("false")) return true;
+    if (v.matches("[0-9]+")) return true;
+    if (v.startsWith("cn.") || v.startsWith("com.") || v.startsWith("http")) return true;
+    if (v.contains("/") && v.contains(".")) return true;
+    return false;
   }
 
   private static String stripPlayPrefix(String input) {
