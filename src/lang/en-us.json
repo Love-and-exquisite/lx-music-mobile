@@ -145,6 +145,8 @@
   "setting_voice_show_tip": "Show voice command tips (BYD)",
   "setting_voice_diag_register": "Last register",
   "setting_voice_diag_last_error": "Last error",
+  "play_queue_title": "Play queue",
+  "play_queue_empty": "The queue is empty",
   "setting_voice_diag_action": "Last command",
   "setting_voice_diag_none": "None",
   "setting_voice_diag_refresh": "Refresh",

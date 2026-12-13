@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-misused-promises */
-import { NativeModules } from 'react-native'
 import TrackPlayer, { State as TPState, Event as TPEvent } from 'react-native-track-player'
 // import { store } from '@/store'
 // import { action as playerAction, STATUS } from '@/store/modules/player'
@@ -10,13 +9,6 @@ import { getCurrentTrackId } from './playList'
 import { pause, play, playNext, playPrev } from '@/core/player/player'
 
 let isInitialized = false
-
-const holdAudioFocus = () => {
-  try { void (NativeModules as any).VoiceModule?.requestAudioFocus?.() } catch {}
-}
-const releaseAudioFocus = () => {
-  try { void (NativeModules as any).VoiceModule?.abandonAudioFocus?.() } catch {}
-}
 
 // let retryTrack: LX.Player.Track | null = null
 // let retryGetUrlId: string | null = null
@@ -95,12 +87,10 @@ const registerPlaybackService = async() => {
       case TPState.Ready:
       case TPState.Stopped:
       case TPState.Paused:
-        releaseAudioFocus()
         global.app_event.playerPause()
         global.app_event.pause()
         break
       case TPState.Playing:
-        holdAudioFocus()
         global.app_event.playerPlaying()
         global.app_event.play()
         break

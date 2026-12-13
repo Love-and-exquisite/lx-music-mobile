@@ -4,6 +4,7 @@ import { Navigation } from 'react-native-navigation'
 import {
   HOME_SCREEN,
   PLAY_DETAIL_SCREEN,
+  PLAY_QUEUE_SCREEN,
   SONGLIST_DETAIL_SCREEN,
   COMMENT_SCREEN,
   // SETTING_SCREEN,
@@ -85,7 +86,7 @@ export async function pushHomeScreen() {
     },
   })
 }
-export function pushPlayDetailScreen(componentId: string, skipAnimation = false) {
+export function pushPlayDetailScreen(componentId: string, skipAnimation = true) {
   /*
     Navigation.setDefaultOptions({
       topBar: {
@@ -197,6 +198,33 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
         },
       },
     })
+  })
+}
+export function pushPlayQueueScreen(componentId: string) {
+  const theme = themeState.theme
+  void Navigation.push(componentId, {
+    component: {
+      name: PLAY_QUEUE_SCREEN,
+      options: {
+        topBar: {
+          visible: false,
+          height: 0,
+          drawBehind: false,
+        },
+        statusBar: {
+          drawBehind: true,
+          visible: true,
+          style: getStatusBarStyle(theme.isDark),
+          backgroundColor: 'transparent',
+        },
+        navigationBar: {
+          backgroundColor: theme['c-content-background'],
+        },
+        layout: {
+          componentBackgroundColor: theme['c-content-background'],
+        },
+      },
+    },
   })
 }
 export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem) {

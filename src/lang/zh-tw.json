@@ -145,6 +145,8 @@
   "setting_voice_show_tip": "顯示語音指令提示（比亞迪車機）",
   "setting_voice_diag_register": "最近註冊",
   "setting_voice_diag_last_error": "最近錯誤",
+  "play_queue_title": "播放佇列",
+  "play_queue_empty": "佇列裡還沒有歌曲",
   "setting_voice_diag_action": "最近指令",
   "setting_voice_diag_none": "暫無",
   "setting_voice_diag_refresh": "重新整理",
