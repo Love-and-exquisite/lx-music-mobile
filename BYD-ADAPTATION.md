@@ -406,3 +406,13 @@ curl -s https://api.github.com/repos/Love-and-exquisite/lx-music-mobile/releases
 ```
 
 在车机上：`设置 → 关于/版本 → 检查更新`，应显示新版本号与更新备注，点下载→安装即可。
+
+## 十二、服务器曲库（Subsonic / Music Tag Web）
+
+162 版新增「服务器曲库」入口（侧边栏「服务器曲库」），可直接浏览局域网音乐服务器上的专辑/艺术家并在线播放，适合车机不拷贝文件、用手机或 NAS 当曲库的场景。
+
+- 兼容性：按 Subsonic API 1.16 实现，实测 Music Tag Web（`/rest/getAlbumList2`、`getArtists`、`getAlbum`、`stream`、`getCoverArt`）可用；服务器自带 `subsonic_token`，但直接用账号密码即可。
+- 配置：进入「服务器曲库」→ 右上角齿轮 → 填「服务器地址（含 http:// 和端口）/ 用户名 / 密码」→ 连接。配置保存在本机（`bydsync_host/user/pass`）。
+- 播放：歌曲以本地源形式进入播放器（`filePath` 为 `/rest/stream/?id=...` 的 http 流），支持 Range 拖动进度；封面用 `getCoverArt`（300px）。
+- 数据源代码：`src/core/bydsync/index.ts`（API 客户端与 `toMusicInfo` 转换），视图：`src/screens/Home/Views/ServerMusic/index.tsx`。
+- 注意：服务端曲库必须能被车机网络访问；用车机流量卡时填车机能访问的内网/公网地址。
