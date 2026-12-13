@@ -13,9 +13,10 @@ export const getWindowSize = async() => {
 }
 
 export const windowSizeTools = {
+  // 首帧就给出 Dimensions 的尺寸，避免窗口尺寸异步回来前按 0``0 渲染成竖屏布局
   size: {
-    width: 0,
-    height: 0,
+    width: Dimensions.get('window').width,
+    height: Dimensions.get('window').height,
   },
   listeners: [] as SizeHandler[],
   getSize() {

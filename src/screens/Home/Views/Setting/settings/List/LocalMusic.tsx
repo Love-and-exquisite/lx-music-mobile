@@ -136,6 +136,15 @@ export default memo(() => {
                     {t('setting_voice_diag_action')}: {actionText}
                   </Text>
                   {
+                    diag?.lastError
+                      ? (
+                          <Text size={11} color={theme['c-450']} numberOfLines={6} style={styles.diagLine}>
+                            {t('setting_voice_diag_last_error')}: {diag.lastError.slice(0, 400)}
+                          </Text>
+                        )
+                      : null
+                  }
+                  {
                     diag?.lastExtras
                       ? (
                           <Text size={11} color={theme['c-350']} numberOfLines={3} style={styles.diagLine}>

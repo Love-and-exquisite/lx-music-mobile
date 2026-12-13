@@ -46,6 +46,7 @@ export interface VoiceDiagnostics {
   lastAction?: string
   lastActionAt?: string
   lastExtras?: string
+  lastError?: string
   log?: string
   targets?: string
   probes?: string

@@ -284,7 +284,10 @@ export default () => {
 
   // 当前正在展示的歌曲全集：平铺模式是全部歌曲，分组模式是选中分组
   const songList = useMemo(
-    () => tab === 'song' ? sortedSongs : (activeGroup?.musics ?? []),
+    () => {
+      if (tab === 'song') return sortedSongs
+      return [...(activeGroup?.musics ?? [])].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
+    },
     [tab, sortedSongs, activeGroup],
   )
 
@@ -312,7 +315,9 @@ export default () => {
   }, [])
 
   const playGroup = useCallback((group: MusicGroup, index: number) => {
-    void playMusics(`local_group_${group.key.replace(/\s+/g, '_')}`, group.musics, index)
+    // 队列用与界面一致的“按歌名排序”顺序，而不是扫描入库顺序
+    const sorted = [...group.musics].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
+    void playMusics(`local_group_${group.key.replace(/\s+/g, '_')}`, sorted, index)
   }, [playMusics])
 
   const playSongList = useCallback((index: number) => {

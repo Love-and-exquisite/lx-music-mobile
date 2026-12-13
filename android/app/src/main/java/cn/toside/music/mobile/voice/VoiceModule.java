@@ -114,6 +114,7 @@ public class VoiceModule extends ReactContextBaseJavaModule {
       map.putString("lastAction", VoiceDiagnostics.getLastAction(ctx));
       map.putString("lastActionAt", VoiceDiagnostics.getLastActionAt(ctx));
       map.putString("lastExtras", VoiceDiagnostics.getLastExtras(ctx));
+      map.putString("lastError", VoiceDiagnostics.getLastError(ctx));
       map.putString("log", VoiceDiagnostics.readLog(ctx, 4000));
       map.putString("targets", VoiceDiagnostics.describeTargets(ctx));
       map.putString("probes", VoiceProbe.describe(ctx));
@@ -122,6 +123,69 @@ public class VoiceModule extends ReactContextBaseJavaModule {
     } catch (Exception e) {
       promise.reject(e);
     }
+  }
+
+  private Object focusRequest = null;
+
+  /** 主动申请 AUDIOFOCUS_GAIN，让车机上其它播放器让路。 */
+  @ReactMethod
+  public void requestAudioFocus(Promise promise) {
+    try {
+      android.content.Context ctx = getContext();
+      android.media.AudioManager am = (android.media.AudioManager) ctx.getSystemService(android.content.Context.AUDIO_SERVICE);
+      if (am == null) {
+        promise.resolve(false);
+        return;
+      }
+      android.media.AudioAttributes attrs = new android.media.AudioAttributes.Builder()
+          .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+          .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+          .build();
+      if (android.os.Build.VERSION.SDK_INT >= 26) {
+        android.media.AudioFocusRequest req = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(attrs)
+            .setWillPauseWhenDucked(false)
+            .setOnAudioFocusChangeListener(change -> {})
+            .build();
+        focusRequest = req;
+        promise.resolve(am.requestAudioFocus(req) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+      } else {
+        promise.resolve(am.requestAudioFocus(null, android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.AUDIOFOCUS_GAIN) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+      }
+    } catch (Throwable e) {
+      promise.resolve(false);
+    }
+  }
+
+  @ReactMethod
+  public void abandonAudioFocus(Promise promise) {
+    try {
+      android.content.Context ctx = getContext();
+      android.media.AudioManager am = (android.media.AudioManager) ctx.getSystemService(android.content.Context.AUDIO_SERVICE);
+      if (am == null) {
+        promise.resolve(false);
+        return;
+      }
+      if (android.os.Build.VERSION.SDK_INT >= 26) {
+        if (focusRequest instanceof android.media.AudioFocusRequest) {
+          am.abandonAudioFocusRequest((android.media.AudioFocusRequest) focusRequest);
+        }
+      } else {
+        am.abandonAudioFocus(null);
+      }
+      focusRequest = null;
+      promise.resolve(true);
+    } catch (Throwable e) {
+      promise.resolve(false);
+    }
+  }
+
+  /** JS 致命错误落盘，方便 app 内「车机语音」面板直接看到。 */
+  @ReactMethod
+  public void recordFatal(String message) {
+    try {
+      VoiceDiagnostics.recordFatalError(getContext(), message);
+    } catch (Throwable ignored) {}
   }
 
   private ReactApplicationContext getContext() {

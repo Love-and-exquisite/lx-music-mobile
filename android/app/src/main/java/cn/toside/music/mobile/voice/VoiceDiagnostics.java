@@ -74,6 +74,19 @@ public final class VoiceDiagnostics {
     return ctx == null ? "" : pref(ctx).getString(KEY_LAST_EXTRAS, "");
   }
 
+  public static void recordFatalError(Context ctx, String message) {
+    if (ctx == null) return;
+    pref(ctx).edit()
+        .putString("last_error", message == null ? "" : message)
+        .putString("last_error_at", now())
+        .apply();
+    append(ctx, now() + " fatal -> " + message);
+  }
+
+  public static String getLastError(Context ctx) {
+    return ctx == null ? "" : pref(ctx).getString("last_error", "");
+  }
+
   public static String readLog(Context ctx, int maxChars) {
     if (ctx == null) return "";
     File file = new File(ctx.getFilesDir(), LOG_FILE);

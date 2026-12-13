@@ -1,4 +1,4 @@
-import { Alert } from 'react-native'
+import { Alert, NativeModules } from 'react-native'
 // import { exitApp } from '@/utils/common'
 import { setJSExceptionHandler, setNativeExceptionHandler } from 'react-native-exception-handler'
 import { log } from '@/utils/log'
@@ -29,6 +29,9 @@ const errorHandler = (e: Error, isFatal: boolean) => {
       )
     }
   }
+  try {
+    void (NativeModules as any).VoiceModule?.recordFatal?.(String(e.message ?? '') + ' | ' + String(e.stack ?? '').slice(0, 1500))
+  } catch {}
   log.error(e.stack)
 }
 

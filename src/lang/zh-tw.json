@@ -144,6 +144,7 @@
   "setting_voice": "車機語音",
   "setting_voice_show_tip": "顯示語音指令提示（比亞迪車機）",
   "setting_voice_diag_register": "最近註冊",
+  "setting_voice_diag_last_error": "最近錯誤",
   "setting_voice_diag_action": "最近指令",
   "setting_voice_diag_none": "暫無",
   "setting_voice_diag_refresh": "重新整理",
