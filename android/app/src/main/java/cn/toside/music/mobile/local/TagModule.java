@@ -188,6 +188,62 @@ public class TagModule extends ReactContextBaseJavaModule {
         }
     }
 
+    /**
+     * 生成封面缩略图：把内嵌封面解码成最大边 maxSize 的 JPEG，供列表/播放页快速解码。
+     * 任何失败都 resolve 空字符串，不抛异常。
+     */
+    @ReactMethod
+    public void makeThumb(String srcPath, int maxSize, String outPath, Promise promise) {
+        new Thread(() -> {
+            android.graphics.Bitmap bitmap = null;
+            java.io.FileOutputStream fos = null;
+            try {
+                android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeFile(srcPath, bounds);
+                int maxDim = Math.max(bounds.outWidth, bounds.outHeight);
+                int sample = 1;
+                if (maxDim > 0) {
+                    while (maxDim / (sample * 2) >= maxSize) sample *= 2;
+                }
+                android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
+                opts.inSampleSize = sample;
+                opts.inPreferredConfig = android.graphics.Bitmap.Config.RGB_565;
+                bitmap = android.graphics.BitmapFactory.decodeFile(srcPath, opts);
+                if (bitmap == null) {
+                    promise.resolve("");
+                    return;
+                }
+                int w = bitmap.getWidth();
+                int h = bitmap.getHeight();
+                int big = Math.max(w, h);
+                if (big > maxSize) {
+                    float scale = maxSize / (float) big;
+                    android.graphics.Bitmap scaled = android.graphics.Bitmap.createScaledBitmap(
+                            bitmap,
+                            Math.max(1, Math.round(w * scale)),
+                            Math.max(1, Math.round(h * scale)),
+                            true);
+                    if (scaled != bitmap) {
+                        bitmap.recycle();
+                        bitmap = scaled;
+                    }
+                }
+                fos = new java.io.FileOutputStream(outPath);
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, fos);
+                fos.flush();
+                promise.resolve(outPath);
+            } catch (Throwable e) {
+                promise.resolve("");
+            } finally {
+                if (fos != null) {
+                    try { fos.close(); } catch (Throwable ignored) {}
+                }
+                if (bitmap != null) bitmap.recycle();
+            }
+        }).start();
+    }
+
     private WritableMap createEmptyResult() {
         WritableMap map = Arguments.createMap();
         map.putNull("composer");

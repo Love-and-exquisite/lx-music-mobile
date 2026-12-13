@@ -1,3 +1,4 @@
+import { NativeModules } from 'react-native'
 import { temporaryDirectoryPath, readDir, unlink, extname, existsFile, type FileType } from '@/utils/fs'
 import { getData, saveData } from '@/plugins/storage'
 import { readPic as _readPic } from 'react-native-local-media-metadata'
@@ -172,7 +173,8 @@ export const readPic = async(dirPath: string): Promise<string> => {
   }
   await acquirePicSlot()
   try {
-    const pic = await _readPic(dirPath, picCachePath)
+    const rawPic = await _readPic(dirPath, picCachePath)
+    const pic = rawPic ? await ensureThumb(rawPic) : rawPic
     if (pic && picIndex.size < PIC_INDEX_MAX) {
       picIndex.set(dirPath, pic)
       savePicIndex()
@@ -206,3 +208,32 @@ export const readPic = async(dirPath: string): Promise<string> => {
 // }
 
 
+
+const THUMB_MAX_SIZE = 640
+const thumbCache = new Map<string, string>()
+
+/**
+ * 把原生提取出来的封面转成 640px 缩略图并缓存；失败则退回原图。
+ * 缩略图让列表/播放页只需解码很小的 JPEG，避免打开页面时卡一下。
+ */
+const ensureThumb = async(picPath: string): Promise<string> => {
+  const cached = thumbCache.get(picPath)
+  if (cached) return cached
+  const makeThumb = (NativeModules as any).TagModule?.makeThumb as
+    | ((src: string, maxSize: number, out: string) => Promise<string>)
+    | undefined
+  if (typeof makeThumb !== 'function') return picPath
+  const thumbPath = picPath.replace(/\.[^./\\]+$/, '') + '.thumb.jpg'
+  if (await existsFile(thumbPath).catch(() => false)) {
+    thumbCache.set(picPath, thumbPath)
+    return thumbPath
+  }
+  try {
+    const out = await makeThumb(picPath, THUMB_MAX_SIZE, thumbPath)
+    if (out) {
+      thumbCache.set(picPath, out)
+      return out
+    }
+  } catch {}
+  return picPath
+}

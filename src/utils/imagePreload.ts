@@ -8,6 +8,8 @@ const MAX_PRELOADED = 120
  */
 export const preloadImage = (url?: string | null) => {
   if (!url) return
+  // 本地 file:// 图片由 readPic 缩略图 + Fresco 内存缓存处理，prefetch 在部分机型上会抛异常
+  if (!/^https?:/.test(url)) return
   if (preloaded.has(url)) return
   if (preloaded.size >= MAX_PRELOADED) preloaded.clear()
   preloaded.add(url)
