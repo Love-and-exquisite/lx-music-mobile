@@ -1,5 +1,6 @@
 import { getData, saveData } from '@/plugins/storage'
 import { formatPlayTime2 } from '@/utils/common'
+import { log } from '@/utils/log'
 
 const HOST_KEY = 'bydsync_host'
 const USER_KEY = 'bydsync_user'
@@ -11,34 +12,46 @@ export interface BydSyncConfig {
   pass: string
 }
 
-export interface BydSyncSong {
-  id: number | string
+/** 服务端原生 API 的一首歌（/manage/api/music/tracks/） */
+export interface BydSyncTrack {
+  id: number
   title: string
   artist?: string
   album?: string
-  albumId?: number | string
-  coverArt?: string
   duration?: number
-  suffix?: string
-  artistId?: number | string
-  year?: number
-  track?: number
+  size?: number
+  bitrate?: number
+  cover?: string
+  stream?: string
 }
 
 export interface BydSyncAlbum {
-  id: number | string
+  id: number
   name: string
   artist?: string
-  coverArt?: string
-  songCount?: number
   year?: number
+  songCount?: number
+  cover?: string
 }
 
 export interface BydSyncArtist {
-  id: number | string
+  id: number
   name: string
+  songCount?: number
   albumCount?: number
-  coverArt?: string
+  cover?: string
+}
+
+export interface BydSyncGenre {
+  id: number
+  name: string
+  count?: number
+  cover?: string
+}
+
+export interface BydSyncPage<T> {
+  items: T[]
+  total: number
 }
 
 const trimHost = (host: string) => {
@@ -48,11 +61,11 @@ const trimHost = (host: string) => {
   return h.replace(/\/+$/, '')
 }
 
+// Subsonic 的密码需要 hex 编码（服务端用 enc:hex 校验），流媒体地址仍走 /rest/stream
 const hexOf = (str: string) => {
   let out = ''
   for (let i = 0; i < str.length; i++) {
     const code = str.codePointAt(i)!
-    // 只处理 BMP（密码通常为 ASCII/常用中文）
     out += code.toString(16).padStart(2, '0')
     if (code > 0xffff) i++
   }
@@ -60,6 +73,8 @@ const hexOf = (str: string) => {
 }
 
 let config: BydSyncConfig = { host: '', user: '', pass: '' }
+let loggedIn = false
+let loginTask: Promise<void> | null = null
 
 export const getConfig = () => config
 
@@ -70,6 +85,7 @@ export const loadConfig = async(): Promise<BydSyncConfig> => {
     getData<string>(PASS_KEY),
   ])
   config = { host: trimHost(host ?? ''), user: user ?? '', pass: pass ?? '' }
+  loggedIn = false
   return config
 }
 
@@ -86,92 +102,174 @@ export const isConfigured = () => !!config.host
 
 const authParams = () => `u=${encodeURIComponent(config.user)}&p=enc:${hexOf(config.pass)}&v=1.16.1&c=lxmusic&f=json`
 
-const request = async(endpoint: string, params: Record<string, string | number> = {}) => {
+/**
+ * 登录 Music Tag Web 管理端，拿到 sessionid cookie。
+ * RN 的 fetch 会把 Set-Cookie 写进 Android WebView 的 CookieManager，后续请求自动带上。
+ */
+const doLogin = async() => {
   if (!config.host) throw new Error('NO_SERVER')
-  const query = Object.keys(params).map(k => `${encodeURIComponent(k)}=${encodeURIComponent(String(params[k]))}`).join('&')
-  const url = `${config.host}/rest/${endpoint}?${authParams()}${query ? '&' + query : ''}`
-  const res = await fetch(url)
-  const json = await res.json()
-  const body = json['subsonic-response']
-  if (!body) throw new Error('BAD_RESPONSE')
-  if (body.status !== 'ok') throw new Error(`${body.error?.code ?? 'ERR'} ${body.error?.message ?? ''}`.trim())
-  return body
+  const pageRes = await fetch(`${config.host}/manage/login/`)
+  const html = await pageRes.text()
+  const matched = /name="csrfmiddlewaretoken" value="([^"]+)"/.exec(html)
+  if (!matched) throw new Error('LOGIN_PAGE_INVALID')
+  const body = new URLSearchParams({
+    csrfmiddlewaretoken: matched[1],
+    username: config.user,
+    password: config.pass,
+  }).toString()
+  await fetch(`${config.host}/manage/login/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Referer: `${config.host}/manage/login/`,
+      Origin: config.host,
+      Accept: 'text/html,application/xhtml+xml',
+    },
+    body,
+  })
+  // fetch 默认跟随 302（成功会跳到 /manage/users/ 并返回 HTML），所以用探测接口确认 session 是否可用
+  const probe = await fetch(`${config.host}/manage/api/music/albums/?page_size=1&page=1`, {
+    headers: { Accept: 'application/json' },
+  })
+  const contentType = probe.headers.get('content-type') ?? ''
+  if (!contentType.includes('application/json')) throw new Error('LOGIN_FAILED')
+  loggedIn = true
+}
+
+export const login = async() => {
+  if (loggedIn) return
+  if (!loginTask) {
+    loginTask = doLogin().finally(() => { loginTask = null })
+  }
+  await loginTask
+}
+
+const api = async<T>(path: string, retry = true): Promise<T> => {
+  if (!config.host) throw new Error('NO_SERVER')
+  await login()
+  const res = await fetch(`${config.host}${path}`, {
+    headers: { Accept: 'application/json' },
+  })
+  const contentType = res.headers.get('content-type') ?? ''
+  if (res.status === 302 || res.status === 401 || res.status === 403 || contentType.includes('text/html')) {
+    // session 失效：清掉标记重新登录一次
+    loggedIn = false
+    if (retry) {
+      await login()
+      return api<T>(path, false)
+    }
+    throw new Error('NEED_LOGIN')
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return await res.json() as T
+}
+
+const pageQuery = (page: number, size: number, q?: string) => {
+  let query = `?page_size=${size}&page=${page}`
+  if (q?.trim()) query += `&q=${encodeURIComponent(q.trim())}`
+  return query
 }
 
 export const ping = async() => {
-  const body = await request('ping.view')
-  return body.version as string
+  const data = await api<{ total: number }>('/manage/api/music/albums/?page_size=1&page=1')
+  return `Music Tag Web (${data.total ?? 0} 张专辑)`
 }
 
-export const getAlbumList = async(type = 'alphabeticalByName', size = 30, offset = 0): Promise<BydSyncAlbum[]> => {
-  const body = await request('getAlbumList2.view', { type, size, offset })
-  const list = body.albumList2?.album ?? []
-  return (Array.isArray(list) ? list : [list]).map((a: any) => ({
-    id: a.id,
-    name: a.name ?? '',
-    artist: a.artist ?? '',
-    coverArt: a.coverArt,
-    songCount: a.songCount,
-    year: a.year,
-  }))
+const mapTrack = (t: any): BydSyncTrack => ({
+  id: Number(t.id),
+  title: t.title ?? '',
+  artist: t.artist ?? '',
+  album: t.album ?? '',
+  duration: typeof t.duration == 'number' ? t.duration : undefined,
+  size: t.size,
+  bitrate: t.bitrate,
+  cover: t.cover,
+  stream: t.stream,
+})
+
+const mapAlbum = (a: any): BydSyncAlbum => ({
+  id: Number(a.id),
+  name: a.name ?? '',
+  artist: a.artist ?? '',
+  year: a.year,
+  songCount: a.song_count ?? a.songCount,
+  cover: a.cover,
+})
+
+const mapArtist = (a: any): BydSyncArtist => ({
+  id: Number(a.id),
+  name: a.name ?? '',
+  songCount: a.song_count ?? a.songCount,
+  albumCount: a.album_count ?? a.albumCount,
+  cover: a.cover,
+})
+
+export const getTracks = async(page = 1, size = 60, q?: string): Promise<BydSyncPage<BydSyncTrack>> => {
+  const data = await api<{ items?: any[], total?: number }>(`/manage/api/music/tracks/${pageQuery(page, size, q)}`)
+  return { items: (data.items ?? []).map(mapTrack), total: data.total ?? 0 }
 }
 
-export const getAlbum = async(id: string | number): Promise<{ album: BydSyncAlbum, songs: BydSyncSong[] }> => {
-  const body = await request('getAlbum.view', { id })
-  const a = body.album ?? {}
-  const songs = Array.isArray(a.song) ? a.song : (a.song ? [a.song] : [])
-  return {
-    album: { id: a.id, name: a.name ?? '', artist: a.artist ?? '', coverArt: a.coverArt, songCount: a.songCount },
-    songs: songs.map((s: any) => ({ ...s, albumId: s.albumId ?? a.id, coverArt: s.coverArt ?? a.coverArt })),
-  }
+export const searchTracks = async(keyword: string, page = 1, size = 60) => getTracks(page, size, keyword)
+
+export const getAlbums = async(page = 1, size = 60, q?: string): Promise<BydSyncPage<BydSyncAlbum>> => {
+  const data = await api<{ items?: any[], total?: number }>(`/manage/api/music/albums/${pageQuery(page, size, q)}`)
+  return { items: (data.items ?? []).map(mapAlbum), total: data.total ?? 0 }
 }
 
-export const getArtists = async(): Promise<BydSyncArtist[]> => {
-  const body = await request('getArtists.view')
-  const indexes = body.artists?.index ?? []
-  const out: BydSyncArtist[] = []
-  for (const idx of (Array.isArray(indexes) ? indexes : [indexes])) {
-    const artists = idx.artist ?? []
-    for (const ar of (Array.isArray(artists) ? artists : [artists])) {
-      out.push({ id: ar.id, name: ar.name ?? '', albumCount: ar.albumCount, coverArt: ar.coverArt })
-    }
-  }
-  return out
+export const getArtists = async(page = 1, size = 60, q?: string): Promise<BydSyncPage<BydSyncArtist>> => {
+  const data = await api<{ items?: any[], total?: number }>(`/manage/api/music/artists/${pageQuery(page, size, q)}`)
+  return { items: (data.items ?? []).map(mapArtist), total: data.total ?? 0 }
+}
+
+export const getGenres = async(): Promise<BydSyncGenre[]> => {
+  const data = await api<{ items?: any[] }>('/manage/api/music/genres/')
+  return (data.items ?? []).map((g: any) => ({ id: Number(g.id), name: g.name ?? '', count: g.count, cover: g.cover }))
+}
+
+export const getAlbum = async(id: string | number): Promise<{ album: BydSyncAlbum, tracks: BydSyncTrack[] }> => {
+  const data = await api<{ album?: any, tracks?: any[] }>(`/manage/api/music/albums/${id}/`)
+  return { album: mapAlbum(data.album ?? {}), tracks: (data.tracks ?? []).map(mapTrack) }
 }
 
 export const getArtist = async(id: string | number): Promise<{ artist: BydSyncArtist, albums: BydSyncAlbum[] }> => {
-  const body = await request('getArtist.view', { id })
-  const a = body.artist ?? {}
-  const albums = Array.isArray(a.album) ? a.album : (a.album ? [a.album] : [])
-  return {
-    artist: { id: a.id, name: a.name ?? '', albumCount: a.albumCount, coverArt: a.coverArt },
-    albums: albums.map((al: any) => ({ id: al.id, name: al.name ?? '', artist: al.artist ?? a.name, coverArt: al.coverArt, songCount: al.songCount, year: al.year })),
-  }
+  const data = await api<{ artist?: any, albums?: any[] }>(`/manage/api/music/artists/${id}/`)
+  return { artist: mapArtist(data.artist ?? {}), albums: (data.albums ?? []).map(mapAlbum) }
 }
 
+export const getGenre = async(id: string | number): Promise<{ genre: BydSyncGenre, tracks: BydSyncTrack[] }> => {
+  const data = await api<{ genre?: any, tracks?: any[] }>(`/manage/api/music/genres/${id}/`)
+  const g = data.genre ?? {}
+  return { genre: { id: Number(g.id), name: g.name ?? '', count: g.count }, tracks: (data.tracks ?? []).map(mapTrack) }
+}
+
+/** 播放地址仍走 Subsonic 的 stream 接口（带鉴权参数，支持 Range，无需 session） */
 export const buildStreamUrl = (id: string | number) => `${config.host}/rest/stream/?id=${encodeURIComponent(String(id))}&${authParams()}`
 
-export const buildCoverUrl = (coverArt: string | undefined, size = 300) => {
-  if (!coverArt) return null
-  return `${config.host}/rest/getCoverArt/?id=${encodeURIComponent(coverArt)}&size=${size}&${authParams()}`
+/** 封面直接取服务端静态封面（无需鉴权） */
+export const buildCoverUrl = (cover: string | undefined | null) => {
+  if (!cover) return null
+  if (/^https?:\/\//.test(cover)) return cover
+  return `${config.host}${cover.startsWith('/') ? cover : '/' + cover}`
 }
 
-export const toMusicInfo = (song: BydSyncSong, album?: BydSyncAlbum | null): LX.Music.MusicInfoLocal => {
-  const albumId = song.albumId ?? album?.id
-  const cover = song.coverArt ?? (albumId ? `al-${String(albumId).replace(/^al-/, '')}` : album?.coverArt)
+export const toMusicInfo = (track: BydSyncTrack, album?: BydSyncAlbum | null): LX.Music.MusicInfoLocal => {
   return {
-    id: `byd_${String(song.id)}`,
-    name: song.title || '未知歌曲',
-    singer: song.artist || '未知艺术家',
+    id: `byd_${String(track.id)}`,
+    name: track.title || '未知歌曲',
+    singer: track.artist || '未知艺术家',
     source: 'local',
-    interval: typeof song.duration == 'number' ? formatPlayTime2(Math.round(song.duration)) : null,
+    interval: typeof track.duration == 'number' ? formatPlayTime2(Math.round(track.duration)) : null,
     meta: {
-      songId: String(song.id),
-      albumName: song.album || album?.name || '',
-      picUrl: buildCoverUrl(cover),
-      filePath: buildStreamUrl(song.id),
-      ext: (song.suffix || 'mp3').toLowerCase(),
-      year: song.year ? String(song.year) : null,
+      songId: String(track.id),
+      albumName: track.album || album?.name || '',
+      picUrl: buildCoverUrl(track.cover ?? album?.cover),
+      filePath: buildStreamUrl(track.id),
+      ext: 'mp3',
+      year: album?.year ? String(album.year) : null,
     },
   }
+}
+
+export const logError = (err: unknown) => {
+  log.error(err instanceof Error ? (err.stack ?? err.message) : String(err))
 }

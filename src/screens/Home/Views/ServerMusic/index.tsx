@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { FlatList, Image, TextInput, TouchableOpacity, View, type ListRenderItem } from 'react-native'
 
 import { setTempList } from '@/core/list'
@@ -6,25 +6,29 @@ import { playList } from '@/core/player/player'
 import {
   buildCoverUrl,
   getAlbum,
-  getAlbumList,
+  getAlbums,
   getArtist,
   getArtists,
   getConfig,
+  getGenre,
+  getGenres,
+  getTracks,
   isConfigured,
   loadConfig,
+  logError,
   ping,
   saveConfig,
   toMusicInfo,
   type BydSyncAlbum,
   type BydSyncArtist,
   type BydSyncConfig,
-  type BydSyncSong,
+  type BydSyncGenre,
+  type BydSyncTrack,
 } from '@/core/bydsync'
 import { LIST_IDS } from '@/config/constant'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n, type Message } from '@/lang'
 import { createStyle, toast } from '@/utils/tools'
-import { log } from '@/utils/log'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import Text from '@/components/common/Text'
 import { Icon } from '@/components/common/Icon'
@@ -32,18 +36,28 @@ import Loading from '@/components/common/Loading'
 
 const ITEM_HEIGHT = scaleSizeH(66)
 const SONG_ITEM_HEIGHT = scaleSizeH(56)
+const PAGE_SIZE = 60
 
-type TabId = 'album' | 'artist'
-const TABS: TabId[] = ['album', 'artist']
+type TabId = 'song' | 'album' | 'artist' | 'genre'
+const TABS: TabId[] = ['song', 'album', 'artist', 'genre']
 const TAB_LABEL: Record<TabId, keyof Message> = {
+  song: 'server_music_tab_song',
   album: 'server_music_tab_album',
   artist: 'server_music_tab_artist',
+  genre: 'server_music_tab_genre',
 }
 
 type DetailState =
   | { kind: 'none' }
-  | { kind: 'album', album: BydSyncAlbum, songs: BydSyncSong[] }
+  | { kind: 'album', album: BydSyncAlbum, tracks: BydSyncTrack[] }
   | { kind: 'artist', artist: BydSyncArtist, albums: BydSyncAlbum[] }
+  | { kind: 'genre', genre: BydSyncGenre, tracks: BydSyncTrack[] }
+
+const formatDuration = (duration?: number) => {
+  if (typeof duration != 'number' || !isFinite(duration)) return ''
+  const total = Math.round(duration)
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
 
 export default memo(() => {
   const theme = useTheme()
@@ -52,32 +66,45 @@ export default memo(() => {
   const [cfg, setCfg] = useState<BydSyncConfig>({ host: '', user: '', pass: '' })
   const [ready, setReady] = useState(false)
   const [connecting, setConnecting] = useState(false)
-  const [tab, setTab] = useState<TabId>('album')
+  const [tab, setTab] = useState<TabId>('song')
+  const [songs, setSongs] = useState<BydSyncTrack[]>([])
   const [albums, setAlbums] = useState<BydSyncAlbum[]>([])
   const [artists, setArtists] = useState<BydSyncArtist[]>([])
+  const [genres, setGenres] = useState<BydSyncGenre[]>([])
   const [loading, setLoading] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [hasMore, setHasMore] = useState(true)
   const [detail, setDetail] = useState<DetailState>({ kind: 'none' })
   const [showForm, setShowForm] = useState(false)
+  const pageRef = useRef(1)
 
-  const loadTab = useCallback(async(nextTab: TabId, offset = 0) => {
+  const loadList = useCallback(async(nextTab: TabId, page = 1, replace = true) => {
     if (!isConfigured()) return
-    if (offset === 0) setLoading(true)
+    if (replace) setLoading(true)
     else setLoadingMore(true)
     try {
-      if (nextTab == 'album') {
-        const list = await getAlbumList('alphabeticalByName', 30, offset)
-        setAlbums(prev => offset === 0 ? list : [...prev, ...list])
-        setHasMore(list.length >= 30)
+      if (nextTab == 'song') {
+        const res = await getTracks(page, PAGE_SIZE)
+        setSongs(prev => replace ? res.items : [...prev, ...res.items])
+        setHasMore(page * PAGE_SIZE < res.total)
+      } else if (nextTab == 'album') {
+        const res = await getAlbums(page, PAGE_SIZE)
+        setAlbums(prev => replace ? res.items : [...prev, ...res.items])
+        setHasMore(page * PAGE_SIZE < res.total)
+      } else if (nextTab == 'artist') {
+        const res = await getArtists(page, PAGE_SIZE)
+        setArtists(prev => replace ? res.items : [...prev, ...res.items])
+        setHasMore(page * PAGE_SIZE < res.total)
       } else {
-        const list = await getArtists()
-        setArtists(list)
+        const list = await getGenres()
+        setGenres(list)
         setHasMore(false)
       }
-    } catch (err: any) {
-      log.error(err?.stack ?? String(err))
+      pageRef.current = page
+    } catch (err) {
+      logError(err)
       toast(t('server_music_connect_failed'), 'long')
+      setHasMore(false)
     } finally {
       setLoading(false)
       setLoadingMore(false)
@@ -88,25 +115,20 @@ export default memo(() => {
     setConnecting(true)
     try {
       await saveConfig(config)
-      if (!silent) {
-        const version = await ping()
-        toast(t('server_music_connected', { version }))
-      } else {
-        await ping()
-      }
+      const version = await ping()
       setReady(true)
       setShowForm(false)
       setDetail({ kind: 'none' })
-      setHasMore(true)
-      await loadTab(tab, 0)
-    } catch (err: any) {
-      log.error(err?.stack ?? String(err))
+      if (!silent) toast(t('server_music_connected', { version }))
+      await loadList(tab, 1, true)
+    } catch (err) {
+      logError(err)
       setReady(false)
       if (!silent) toast(t('server_music_connect_failed'), 'long')
     } finally {
       setConnecting(false)
     }
-  }, [loadTab, t, tab])
+  }, [loadList, t, tab])
 
   useEffect(() => {
     void (async() => {
@@ -121,14 +143,14 @@ export default memo(() => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const playSongs = useCallback(async(songs: BydSyncSong[], album?: BydSyncAlbum | null) => {
-    if (!songs.length) return
+  const playSongs = useCallback(async(list: BydSyncTrack[], index: number, album?: BydSyncAlbum | null) => {
+    if (!list.length) return
     try {
-      const list = songs.map(song => toMusicInfo(song, album ?? null))
-      await setTempList(LIST_IDS.TEMP, list as unknown as LX.Music.MusicInfoOnline[])
-      await playList(LIST_IDS.TEMP, 0)
-    } catch (err: any) {
-      log.error(err?.stack ?? String(err))
+      const musicList = list.map(song => toMusicInfo(song, album ?? null))
+      await setTempList(LIST_IDS.TEMP, musicList as unknown as LX.Music.MusicInfoOnline[])
+      await playList(LIST_IDS.TEMP, index)
+    } catch (err) {
+      logError(err)
       toast(t('server_music_play_failed'), 'long')
     }
   }, [t])
@@ -137,9 +159,9 @@ export default memo(() => {
     setLoading(true)
     try {
       const res = await getAlbum(album.id)
-      setDetail({ kind: 'album', album: { ...album, ...res.album }, songs: res.songs })
-    } catch (err: any) {
-      log.error(err?.stack ?? String(err))
+      setDetail({ kind: 'album', album: { ...album, ...res.album }, tracks: res.tracks })
+    } catch (err) {
+      logError(err)
       toast(t('server_music_load_failed'), 'long')
     } finally {
       setLoading(false)
@@ -151,8 +173,21 @@ export default memo(() => {
     try {
       const res = await getArtist(artist.id)
       setDetail({ kind: 'artist', artist: { ...artist, ...res.artist }, albums: res.albums })
-    } catch (err: any) {
-      log.error(err?.stack ?? String(err))
+    } catch (err) {
+      logError(err)
+      toast(t('server_music_load_failed'), 'long')
+    } finally {
+      setLoading(false)
+    }
+  }, [t])
+
+  const openGenre = useCallback(async(genre: BydSyncGenre) => {
+    setLoading(true)
+    try {
+      const res = await getGenre(genre.id)
+      setDetail({ kind: 'genre', genre: { ...genre, ...res.genre }, tracks: res.tracks })
+    } catch (err) {
+      logError(err)
       toast(t('server_music_load_failed'), 'long')
     } finally {
       setLoading(false)
@@ -163,21 +198,30 @@ export default memo(() => {
     setTab(nextTab)
     setDetail({ kind: 'none' })
     setHasMore(true)
-    void loadTab(nextTab, 0)
-  }, [loadTab])
+    pageRef.current = 1
+    void loadList(nextTab, 1, true)
+  }, [loadList])
 
-  const handleBack = useCallback(() => {
-    setDetail({ kind: 'none' })
-  }, [])
+  const handleLoadMore = useCallback(() => {
+    if (!hasMore || loadingMore || detail.kind != 'none') return
+    void loadList(tab, pageRef.current + 1, false)
+  }, [detail.kind, hasMore, loadList, loadingMore, tab])
+
+  const renderCover = (cover: string | undefined | null, fallback: string) => {
+    const uri = buildCoverUrl(cover)
+    if (uri) return <Image source={{ uri }} style={styles.cover} />
+    return (
+      <View style={{ ...styles.cover, backgroundColor: theme['c-primary-alpha-200'], alignItems: 'center', justifyContent: 'center' }}>
+        <Text size={16} color={theme['c-350']}>{(fallback || '?').slice(0, 1)}</Text>
+      </View>
+    )
+  }
 
   const renderAlbum: ListRenderItem<BydSyncAlbum> = useCallback(({ item }) => {
-    const cover = buildCoverUrl(item.coverArt)
     const desc = [item.artist, item.songCount ? t('server_music_song_count', { count: item.songCount }) : ''].filter(Boolean).join(' · ')
     return (
       <TouchableOpacity style={styles.item} onPress={() => { void openAlbum(item) }}>
-        {cover
-          ? <Image source={{ uri: cover }} style={styles.cover} />
-          : <View style={{ ...styles.cover, backgroundColor: theme['c-primary-alpha-200'], alignItems: 'center', justifyContent: 'center' }}><Text size={16} color={theme['c-350']}>{(item.name || '?').slice(0, 1)}</Text></View>}
+        {renderCover(item.cover, item.name)}
         <View style={styles.itemContent}>
           <Text size={14} color={theme['c-font']} numberOfLines={1}>{item.name}</Text>
           <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{desc}</Text>
@@ -188,38 +232,104 @@ export default memo(() => {
   }, [openAlbum, t, theme])
 
   const renderArtist: ListRenderItem<BydSyncArtist> = useCallback(({ item }) => {
+    const desc = [item.albumCount ? t('server_music_album_count', { count: item.albumCount }) : '', item.songCount ? t('server_music_song_count', { count: item.songCount }) : ''].filter(Boolean).join(' · ')
     return (
       <TouchableOpacity style={styles.item} onPress={() => { void openArtist(item) }}>
-        <View style={{ ...styles.cover, backgroundColor: theme['c-primary-alpha-200'], alignItems: 'center', justifyContent: 'center' }}><Text size={16} color={theme['c-350']}>{(item.name || '?').slice(0, 1)}</Text></View>
+        {renderCover(item.cover, item.name)}
         <View style={styles.itemContent}>
           <Text size={14} color={theme['c-font']} numberOfLines={1}>{item.name}</Text>
-          <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{item.albumCount ? t('server_music_album_count', { count: item.albumCount }) : ''}</Text>
+          <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{desc}</Text>
         </View>
         <Icon name="chevron-right" size={14} color={theme['c-350']} />
       </TouchableOpacity>
     )
   }, [openArtist, t, theme])
 
-  const renderSong: ListRenderItem<BydSyncSong> = useCallback(({ item, index }) => {
+  const renderGenre: ListRenderItem<BydSyncGenre> = useCallback(({ item }) => {
     return (
-      <TouchableOpacity style={styles.songItem} onPress={() => { void (detail.kind == 'album' ? playSongs([item], detail.album) : playSongs([item])) }}>
-        <Text size={12} color={theme['c-350']} style={styles.songIndex}>{index + 1}</Text>
+      <TouchableOpacity style={styles.item} onPress={() => { void openGenre(item) }}>
+        {renderCover(item.cover, item.name)}
         <View style={styles.itemContent}>
-          <Text size={14} color={theme['c-font']} numberOfLines={1}>{item.title}</Text>
-          <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{item.artist ?? ''}</Text>
+          <Text size={14} color={theme['c-font']} numberOfLines={1}>{item.name}</Text>
+          <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{item.count ? t('server_music_song_count', { count: item.count }) : ''}</Text>
         </View>
-        <Text size={11} color={theme['c-350']}>{typeof item.duration == 'number' ? `${Math.floor(item.duration / 60)}:${String(Math.floor(item.duration % 60)).padStart(2, '0')}` : ''}</Text>
+        <Icon name="chevron-right" size={14} color={theme['c-350']} />
       </TouchableOpacity>
     )
-  }, [detail, playSongs, theme])
+  }, [openGenre, t, theme])
 
-  const handleFormSave = useCallback(() => {
-    if (!cfg.host.trim()) {
-      toast(t('server_music_host_required'), 'long')
-      return
-    }
-    void connect(cfg)
-  }, [cfg, connect, t])
+  const renderSongList = (list: BydSyncTrack[], album?: BydSyncAlbum | null) => {
+    return (
+      <FlatList
+        data={list}
+        renderItem={({ item, index }) => (
+          <SongRow item={item} index={index} onPress={() => { void playSongs(list, index, album) }} />
+        )}
+        keyExtractor={item => String(item.id)}
+        getItemLayout={(_, index) => ({ length: SONG_ITEM_HEIGHT, offset: SONG_ITEM_HEIGHT * index, index })}
+        ListEmptyComponent={<Text size={13} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
+      />
+    )
+  }
+
+  const renderHeader = () => {
+    return (
+      <View style={styles.header}>
+        <View style={styles.headerTop}>
+          {detail.kind != 'none'
+            ? <TouchableOpacity style={styles.backBtn} onPress={() => { setDetail({ kind: 'none' }) }}>
+              <Icon name="chevron-left" size={18} color={theme['c-font']} />
+              <Text size={13} color={theme['c-font']}>{t('server_music_back')}</Text>
+            </TouchableOpacity>
+            : <View style={styles.tabs}>
+              {TABS.map(id => (
+                <TouchableOpacity key={id} style={{ ...styles.tab, backgroundColor: tab == id ? theme['c-primary-alpha-200'] : 'transparent' }} onPress={() => { handleTabPress(id) }}>
+                  <Text size={13} color={tab == id ? theme['c-primary'] : theme['c-font-label']}>{t(TAB_LABEL[id])}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>}
+          <View style={styles.headerActions}>
+            <TouchableOpacity style={styles.iconBtn} onPress={() => { setShowForm(v => !v) }}>
+              <Icon name="setting" size={16} color={theme['c-font-label']} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.iconBtn} onPress={() => { setDetail({ kind: 'none' }); void loadList(tab, 1, true) }}>
+              <Icon name="available_updates" size={16} color={theme['c-font-label']} />
+            </TouchableOpacity>
+          </View>
+        </View>
+        {detail.kind == 'album'
+          ? <View style={styles.detailHeader}>
+            <View style={styles.itemContent}>
+              <Text size={16} color={theme['c-font']} numberOfLines={1}>{detail.album.name}</Text>
+              <Text size={11} color={theme['c-350']} numberOfLines={1}>{[detail.album.artist, detail.album.year].filter(Boolean).join(' · ')}</Text>
+            </View>
+            <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { void playSongs(detail.tracks, 0, detail.album) }}>
+              <Icon name="play" size={14} color={theme['c-primary']} />
+              <Text size={13} color={theme['c-primary']} style={styles.playAllText}>{t('server_music_play_all')}</Text>
+            </TouchableOpacity>
+          </View>
+          : detail.kind == 'artist'
+            ? <View style={styles.detailHeader}>
+              <View style={styles.itemContent}>
+                <Text size={16} color={theme['c-font']} numberOfLines={1}>{detail.artist.name}</Text>
+                <Text size={11} color={theme['c-350']} numberOfLines={1}>{t('server_music_album_count', { count: detail.albums.length })}</Text>
+              </View>
+            </View>
+            : detail.kind == 'genre'
+              ? <View style={styles.detailHeader}>
+                <View style={styles.itemContent}>
+                  <Text size={16} color={theme['c-font']} numberOfLines={1}>{detail.genre.name}</Text>
+                  <Text size={11} color={theme['c-350']} numberOfLines={1}>{t('server_music_song_count', { count: detail.tracks.length })}</Text>
+                </View>
+                <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { void playSongs(detail.tracks, 0) }}>
+                  <Icon name="play" size={14} color={theme['c-primary']} />
+                  <Text size={13} color={theme['c-primary']} style={styles.playAllText}>{t('server_music_play_all')}</Text>
+                </TouchableOpacity>
+              </View>
+              : null}
+      </View>
+    )
+  }
 
   const renderForm = () => {
     return (
@@ -263,7 +373,17 @@ export default memo(() => {
           />
         </View>
         <View style={styles.formActions}>
-          <TouchableOpacity style={{ ...styles.btn, backgroundColor: theme['c-primary'] }} onPress={handleFormSave} disabled={connecting}>
+          <TouchableOpacity
+            style={{ ...styles.btn, backgroundColor: theme['c-primary'] }}
+            onPress={() => {
+              if (!cfg.host.trim()) {
+                toast(t('server_music_host_required'), 'long')
+                return
+              }
+              void connect(cfg)
+            }}
+            disabled={connecting}
+          >
             <Text size={13} color={theme['c-primary-font']}>{connecting ? t('server_music_connecting') : t('server_music_connect')}</Text>
           </TouchableOpacity>
           {ready ? <TouchableOpacity style={{ ...styles.btn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { setShowForm(false) }}>
@@ -274,69 +394,11 @@ export default memo(() => {
     )
   }
 
-  const renderHeader = () => {
-    return (
-      <View style={styles.header}>
-        <View style={styles.headerTop}>
-          {detail.kind != 'none'
-            ? <TouchableOpacity style={styles.backBtn} onPress={handleBack}>
-              <Icon name="chevron-left" size={18} color={theme['c-font']} />
-              <Text size={13} color={theme['c-font']}>{t('server_music_back')}</Text>
-            </TouchableOpacity>
-            : <View style={styles.tabs}>
-              {TABS.map(id => (
-                <TouchableOpacity key={id} style={{ ...styles.tab, backgroundColor: tab == id ? theme['c-primary-alpha-200'] : 'transparent' }} onPress={() => { handleTabPress(id) }}>
-                  <Text size={13} color={tab == id ? theme['c-primary'] : theme['c-font-label']}>{t(TAB_LABEL[id])}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>}
-          <View style={styles.headerActions}>
-            <TouchableOpacity style={styles.iconBtn} onPress={() => { setShowForm(v => !v) }}>
-              <Icon name="setting" size={16} color={theme['c-font-label']} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.iconBtn} onPress={() => { void loadTab(tab, 0) }}>
-              <Icon name="available_updates" size={16} color={theme['c-font-label']} />
-            </TouchableOpacity>
-          </View>
-        </View>
-        {detail.kind == 'album'
-          ? <View style={styles.detailHeader}>
-            <View style={styles.itemContent}>
-              <Text size={16} color={theme['c-font']} numberOfLines={1}>{detail.album.name}</Text>
-              <Text size={11} color={theme['c-350']} numberOfLines={1}>{detail.album.artist ?? ''}</Text>
-            </View>
-            <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { void playSongs(detail.songs, detail.album) }}>
-              <Icon name="play" size={14} color={theme['c-primary']} />
-              <Text size={13} color={theme['c-primary']} style={styles.playAllText}>{t('server_music_play_all')}</Text>
-            </TouchableOpacity>
-          </View>
-          : detail.kind == 'artist'
-            ? <View style={styles.detailHeader}>
-              <View style={styles.itemContent}>
-                <Text size={16} color={theme['c-font']} numberOfLines={1}>{detail.artist.name}</Text>
-                <Text size={11} color={theme['c-350']} numberOfLines={1}>{t('server_music_album_count', { count: detail.albums.length })}</Text>
-              </View>
-            </View>
-            : null}
-      </View>
-    )
-  }
-
   const renderBody = () => {
-    if (showForm) return renderForm()
-    if (!ready) return renderForm()
+    if (showForm || !ready) return renderForm()
     if (loading) return <Loading style={styles.loading} />
-    if (detail.kind == 'album') {
-      return (
-        <FlatList
-          data={detail.songs}
-          renderItem={renderSong}
-          keyExtractor={item => String(item.id)}
-          getItemLayout={(_, index) => ({ length: SONG_ITEM_HEIGHT, offset: SONG_ITEM_HEIGHT * index, index })}
-          ListEmptyComponent={<Text size={13} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
-        />
-      )
-    }
+    if (detail.kind == 'album') return renderSongList(detail.tracks, detail.album)
+    if (detail.kind == 'genre') return renderSongList(detail.tracks)
     if (detail.kind == 'artist') {
       return (
         <FlatList
@@ -348,11 +410,26 @@ export default memo(() => {
         />
       )
     }
+    if (tab == 'song') return renderSongList(songs)
     if (tab == 'artist') {
       return (
         <FlatList
           data={artists}
           renderItem={renderArtist}
+          keyExtractor={item => String(item.id)}
+          getItemLayout={(_, index) => ({ length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index })}
+          onEndReached={handleLoadMore}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={loadingMore ? <Loading style={styles.footerLoading} /> : null}
+          ListEmptyComponent={<Text size={13} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
+        />
+      )
+    }
+    if (tab == 'genre') {
+      return (
+        <FlatList
+          data={genres}
+          renderItem={renderGenre}
           keyExtractor={item => String(item.id)}
           getItemLayout={(_, index) => ({ length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index })}
           ListEmptyComponent={<Text size={13} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
@@ -365,10 +442,7 @@ export default memo(() => {
         renderItem={renderAlbum}
         keyExtractor={item => String(item.id)}
         getItemLayout={(_, index) => ({ length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index })}
-        onEndReached={() => {
-          if (!hasMore || loadingMore) return
-          void loadTab('album', albums.length)
-        }}
+        onEndReached={handleLoadMore}
         onEndReachedThreshold={0.4}
         ListFooterComponent={loadingMore ? <Loading style={styles.footerLoading} /> : null}
         ListEmptyComponent={<Text size={13} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
@@ -389,14 +463,32 @@ export default memo(() => {
   )
 })
 
+const SongRow = memo(({ item, index, onPress }: { item: BydSyncTrack, index: number, onPress: () => void }) => {
+  const theme = useTheme()
+  const cover = buildCoverUrl(item.cover)
+  return (
+    <TouchableOpacity style={styles.songItem} onPress={onPress}>
+      <Text size={12} color={theme['c-350']} style={styles.songIndex}>{index + 1}</Text>
+      {cover
+        ? <Image source={{ uri: cover }} style={styles.songCover} />
+        : <View style={{ ...styles.songCover, backgroundColor: theme['c-primary-alpha-200'] }} />}
+      <View style={styles.songContent}>
+        <Text size={14} color={theme['c-font']} numberOfLines={1}>{item.title}</Text>
+        <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{item.artist ?? ''}</Text>
+      </View>
+      <Text size={11} color={theme['c-350']}>{formatDuration(item.duration)}</Text>
+    </TouchableOpacity>
+  )
+})
+
 const styles = createStyle({
   container: { flex: 1 },
   header: { paddingHorizontal: 12, paddingTop: 6 },
   headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   iconBtn: { padding: 8 },
-  tabs: { flexDirection: 'row', alignItems: 'center' },
-  tab: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 14, marginRight: 8 },
+  tabs: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
+  tab: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, marginRight: 8, marginBottom: 4 },
   backBtn: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingRight: 12 },
   detailHeader: { flexDirection: 'row', alignItems: 'center', paddingTop: 6 },
   playAllBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16 },
@@ -408,7 +500,9 @@ const styles = createStyle({
   itemDesc: { marginTop: 2 },
   cover: { width: 44, height: 44, borderRadius: 8 },
   songItem: { height: SONG_ITEM_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
-  songIndex: { width: 24 },
+  songIndex: { width: 22 },
+  songCover: { width: 36, height: 36, borderRadius: 6 },
+  songContent: { flex: 1, justifyContent: 'center', marginLeft: 10 },
   empty: { textAlign: 'center', marginTop: 40 },
   loading: { marginTop: 40 },
   footerLoading: { marginVertical: 12 },
