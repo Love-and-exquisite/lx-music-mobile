@@ -112,11 +112,7 @@ const doLogin = async() => {
   const html = await pageRes.text()
   const matched = /name="csrfmiddlewaretoken" value="([^"]+)"/.exec(html)
   if (!matched) throw new Error('LOGIN_PAGE_INVALID')
-  const body = new URLSearchParams({
-    csrfmiddlewaretoken: matched[1],
-    username: config.user,
-    password: config.pass,
-  }).toString()
+  const body = `csrfmiddlewaretoken=${encodeURIComponent(matched[1])}&username=${encodeURIComponent(config.user)}&password=${encodeURIComponent(config.pass)}`
   await fetch(`${config.host}/manage/login/`, {
     method: 'POST',
     headers: {
