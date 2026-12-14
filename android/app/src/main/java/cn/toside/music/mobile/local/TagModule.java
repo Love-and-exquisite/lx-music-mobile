@@ -4,6 +4,13 @@ import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.util.Log;
 
+import androidx.documentfile.provider.DocumentFile;
+
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
@@ -28,6 +35,62 @@ public class TagModule extends ReactContextBaseJavaModule {
     @Override
     public String getName() {
         return "TagModule";
+    }
+
+    /**
+     * 把本地文件写入 SAF 目录（本地曲库目录），用于"缓存到本地"。
+     * treeUri 是 openDocumentTree 返回的 content://.../tree/... URI。
+     * 返回写入后的 document URI；失败 reject。
+     */
+    @ReactMethod
+    public void saveToTree(String treeUri, String fileName, String srcPath, Promise promise) {
+        if (treeUri == null || treeUri.isEmpty() || fileName == null || fileName.isEmpty() || srcPath == null || srcPath.isEmpty()) {
+            promise.reject("E_ARGS", "参数为空");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                DocumentFile root = DocumentFile.fromTreeUri(getReactApplicationContext(), Uri.parse(treeUri));
+                if (root == null || !root.exists() || !root.canWrite()) {
+                    promise.reject("E_TREE", "目录不可写");
+                    return;
+                }
+                DocumentFile existing = root.findFile(fileName);
+                if (existing != null) existing.delete();
+                DocumentFile target = root.createFile(guessMime(fileName), fileName);
+                if (target == null) {
+                    promise.reject("E_CREATE", "创建文件失败");
+                    return;
+                }
+                InputStream in = new FileInputStream(srcPath);
+                OutputStream out = getReactApplicationContext().getContentResolver().openOutputStream(target.getUri());
+                if (out == null) throw new IOException("openOutputStream 返回 null");
+                try {
+                    byte[] buffer = new byte[64 * 1024];
+                    int len;
+                    while ((len = in.read(buffer)) > 0) out.write(buffer, 0, len);
+                } finally {
+                    try { in.close(); } catch (Exception ignored) { }
+                    try { out.close(); } catch (Exception ignored) { }
+                }
+                promise.resolve(target.getUri().toString());
+            } catch (Exception e) {
+                Log.w(TAG, "saveToTree failed: " + srcPath, e);
+                try {
+                    promise.reject("E_SAVE", e.getMessage() == null ? String.valueOf(e) : e.getMessage());
+                } catch (Exception ignored) { }
+            }
+        }, "TagModule-saveToTree").start();
+    }
+
+    private static String guessMime(String fileName) {
+        String lower = fileName.toLowerCase();
+        if (lower.endsWith(".flac")) return "audio/flac";
+        if (lower.endsWith(".mp3")) return "audio/mpeg";
+        if (lower.endsWith(".m4a") || lower.endsWith(".mp4")) return "audio/mp4";
+        if (lower.endsWith(".wav")) return "audio/wav";
+        if (lower.endsWith(".ogg") || lower.endsWith(".opus")) return "audio/ogg";
+        return "audio/*";
     }
 
     /**

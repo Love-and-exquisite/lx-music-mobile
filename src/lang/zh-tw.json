@@ -611,5 +611,16 @@
   "server_music_play_all": "播放全部",
   "server_music_empty": "暫無內容",
   "server_music_load_failed": "載入失敗",
-  "server_music_play_failed": "播放失敗"
+  "server_music_play_failed": "播放失敗",
+  "player_cache_to_local": "快取到本機",
+  "player_cache_doing": "快取中…",
+  "player_cache_loading": "開始快取…",
+  "player_cache_success": "已快取：{name}",
+  "player_cache_no_folder": "請先在「列表設定 → 本機音樂」選擇本機曲庫目錄",
+  "player_cache_unsupported": "目前版本不支援快取到本機",
+  "player_cache_failed": "快取失敗（{code}）",
+  "server_music_selected_count": "已選 {count} 首",
+  "server_music_cached_tip": "快取完成：成功 {success} 首，失敗 {failed} 首",
+  "server_music_cache_failed": "快取失敗，請重試",
+  "server_music_cache_unsupported": "請先設定本機曲庫目錄"
 }

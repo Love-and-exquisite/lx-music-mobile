@@ -611,5 +611,16 @@
   "server_music_play_all": "播放全部",
   "server_music_empty": "暂无内容",
   "server_music_load_failed": "加载失败",
-  "server_music_play_failed": "播放失败"
+  "server_music_play_failed": "播放失败",
+  "player_cache_to_local": "缓存到本地",
+  "player_cache_doing": "缓存中…",
+  "player_cache_loading": "开始缓存…",
+  "player_cache_success": "已缓存：{name}",
+  "player_cache_no_folder": "请先在「列表设置 → 本地音乐」选择本地曲库目录",
+  "player_cache_unsupported": "当前版本不支持缓存到本地",
+  "player_cache_failed": "缓存失败（{code}）",
+  "server_music_selected_count": "已选 {count} 首",
+  "server_music_cached_tip": "缓存完成：成功 {success} 首，失败 {failed} 首",
+  "server_music_cache_failed": "缓存失败，请重试",
+  "server_music_cache_unsupported": "请先设置本地曲库目录"
 }

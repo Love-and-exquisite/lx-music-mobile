@@ -25,6 +25,8 @@ import {
   type BydSyncGenre,
   type BydSyncTrack,
 } from '@/core/bydsync'
+import { cacheSongsToLocal, isCacheSupported } from '@/core/bydsync/cache'
+import { rescanLocalMusic } from '@/core/local'
 import { LIST_IDS } from '@/config/constant'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n, type Message } from '@/lang'
@@ -76,7 +78,41 @@ export default memo(() => {
   const [hasMore, setHasMore] = useState(true)
   const [detail, setDetail] = useState<DetailState>({ kind: 'none' })
   const [showForm, setShowForm] = useState(false)
+  const [selected, setSelected] = useState<Record<number, BydSyncTrack>>({})
+  const [caching, setCaching] = useState(false)
   const pageRef = useRef(1)
+
+  const selectedCount = Object.keys(selected).length
+  const selectionMode = selectedCount > 0
+  const toggleSelect = useCallback((item: BydSyncTrack) => {
+    setSelected(prev => {
+      const next = { ...prev }
+      if (next[item.id]) delete next[item.id]
+      else next[item.id] = item
+      return next
+    })
+  }, [])
+  const clearSelection = useCallback(() => { setSelected({}) }, [])
+  const handleCacheSelected = useCallback(async() => {
+    const list = Object.values(selected)
+    if (!list.length || caching) return
+    if (!isCacheSupported()) {
+      toast(t('server_music_cache_unsupported'), 'long')
+      return
+    }
+    setCaching(true)
+    try {
+      const res = await cacheSongsToLocal(list.map(track => toMusicInfo(track)))
+      clearSelection()
+      toast(t('server_music_cached_tip', { success: res.success, failed: res.failed }), 'long')
+      if (res.success > 0) void rescanLocalMusic(true)
+    } catch (err: any) {
+      logError(err)
+      toast(t('server_music_cache_failed'), 'long')
+    } finally {
+      setCaching(false)
+    }
+  }, [caching, clearSelection, selected, t])
 
   const loadList = useCallback(async(nextTab: TabId, page = 1, replace = true) => {
     if (!isConfigured()) return
@@ -263,7 +299,17 @@ export default memo(() => {
       <FlatList
         data={list}
         renderItem={({ item, index }) => (
-          <SongRow item={item} index={index} onPress={() => { void playSongs(list, index, album) }} />
+          <SongRow
+            item={item}
+            index={index}
+            selected={!!selected[item.id]}
+            selectionMode={selectionMode}
+            onLongPress={() => { toggleSelect(item) }}
+            onPress={() => {
+              if (selectionMode) toggleSelect(item)
+              else void playSongs(list, index, album)
+            }}
+          />
         )}
         keyExtractor={item => String(item.id)}
         getItemLayout={(_, index) => ({ length: SONG_ITEM_HEIGHT, offset: SONG_ITEM_HEIGHT * index, index })}
@@ -289,12 +335,24 @@ export default memo(() => {
               ))}
             </View>}
           <View style={styles.headerActions}>
-            <TouchableOpacity style={styles.iconBtn} onPress={() => { setShowForm(v => !v) }}>
-              <Icon name="setting" size={16} color={theme['c-font-label']} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.iconBtn} onPress={() => { setDetail({ kind: 'none' }); void loadList(tab, 1, true) }}>
-              <Icon name="available_updates" size={16} color={theme['c-font-label']} />
-            </TouchableOpacity>
+            {selectionMode
+              ? <>
+                <Text size={12} color={theme['c-350']} style={styles.selectedText}>{t('server_music_selected_count', { count: selectedCount })}</Text>
+                <TouchableOpacity style={styles.iconBtn} onPress={() => { void handleCacheSelected() }}>
+                  <Icon name="download-2" size={17} color={theme['c-primary']} />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.iconBtn} onPress={clearSelection}>
+                  <Icon name="close" size={17} color={theme['c-font-label']} />
+                </TouchableOpacity>
+              </>
+              : <>
+                <TouchableOpacity style={styles.iconBtn} onPress={() => { setShowForm(v => !v) }}>
+                  <Icon name="setting" size={16} color={theme['c-font-label']} />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.iconBtn} onPress={() => { setDetail({ kind: 'none' }); void loadList(tab, 1, true) }}>
+                  <Icon name="available_updates" size={16} color={theme['c-font-label']} />
+                </TouchableOpacity>
+              </>}
           </View>
         </View>
         {detail.kind == 'album'
@@ -463,12 +521,21 @@ export default memo(() => {
   )
 })
 
-const SongRow = memo(({ item, index, onPress }: { item: BydSyncTrack, index: number, onPress: () => void }) => {
+const SongRow = memo(({ item, index, selected, selectionMode, onPress, onLongPress }: {
+  item: BydSyncTrack
+  index: number
+  selected: boolean
+  selectionMode: boolean
+  onPress: () => void
+  onLongPress: () => void
+}) => {
   const theme = useTheme()
   const cover = buildCoverUrl(item.cover)
   return (
-    <TouchableOpacity style={styles.songItem} onPress={onPress}>
-      <Text size={12} color={theme['c-350']} style={styles.songIndex}>{index + 1}</Text>
+    <TouchableOpacity style={styles.songItem} onPress={onPress} onLongPress={onLongPress} delayLongPress={350}>
+      {selectionMode
+        ? <Icon name={selected ? 'checkbox-marked' : 'checkbox-blank-outline'} size={18} color={selected ? theme['c-primary'] : theme['c-350']} style={styles.songCheck} />
+        : <Text size={12} color={theme['c-350']} style={styles.songIndex}>{index + 1}</Text>}
       {cover
         ? <Image source={{ uri: cover }} style={styles.songCover} />
         : <View style={{ ...styles.songCover, backgroundColor: theme['c-primary-alpha-200'] }} />}
@@ -486,6 +553,7 @@ const styles = createStyle({
   header: { paddingHorizontal: 12, paddingTop: 6 },
   headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
+  selectedText: { marginRight: 4 },
   iconBtn: { padding: 8 },
   tabs: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   tab: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, marginRight: 8, marginBottom: 4 },
@@ -501,6 +569,7 @@ const styles = createStyle({
   cover: { width: 44, height: 44, borderRadius: 8 },
   songItem: { height: SONG_ITEM_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
   songIndex: { width: 22 },
+  songCheck: { width: 22 },
   songCover: { width: 36, height: 36, borderRadius: 6 },
   songContent: { flex: 1, justifyContent: 'center', marginLeft: 10 },
   empty: { textAlign: 'center', marginTop: 40 },

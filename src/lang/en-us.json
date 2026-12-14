@@ -611,5 +611,16 @@
   "server_music_play_all": "Play all",
   "server_music_empty": "No content",
   "server_music_load_failed": "Load failed",
-  "server_music_play_failed": "Play failed"
+  "server_music_play_failed": "Play failed",
+  "player_cache_to_local": "Save offline",
+  "player_cache_doing": "Saving…",
+  "player_cache_loading": "Start saving…",
+  "player_cache_success": "Saved: {name}",
+  "player_cache_no_folder": "Please choose a local music folder first (List Settings → Local Music)",
+  "player_cache_unsupported": "This build does not support saving offline",
+  "player_cache_failed": "Save failed ({code})",
+  "server_music_selected_count": "{count} selected",
+  "server_music_cached_tip": "Saved: {success} success, {failed} failed",
+  "server_music_cache_failed": "Save failed, please retry",
+  "server_music_cache_unsupported": "Please set a local music folder first"
 }

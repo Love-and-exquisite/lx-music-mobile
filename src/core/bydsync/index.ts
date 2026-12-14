@@ -261,6 +261,7 @@ export const toMusicInfo = (track: BydSyncTrack, album?: BydSyncAlbum | null): L
       picUrl: buildCoverUrl(track.cover ?? album?.cover),
       filePath: buildStreamUrl(track.id),
       ext: 'mp3',
+      bitrate: typeof track.bitrate == 'number' ? track.bitrate : undefined,
       year: album?.year ? String(album.year) : null,
     },
   }

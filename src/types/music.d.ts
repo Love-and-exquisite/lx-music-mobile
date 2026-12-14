@@ -34,6 +34,8 @@ declare namespace LX {
     interface MusicInfoMeta_local extends MusicInfoMetaBase {
       filePath: string
       ext: string
+      /** 平均码率（bps）。服务器曲库歌曲用于猜缓存文件后缀（无损约 500kbps 以上） */
+      bitrate?: number
       /** 作曲人（ID3 TCOM），没读到标签时为 null */
       composer?: string | null
       /** 发布年份（ID3 TDRC/TYER），可能是 2024 / 2024-05-01 等写法 */
