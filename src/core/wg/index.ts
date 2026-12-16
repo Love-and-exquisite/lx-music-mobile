@@ -1,6 +1,6 @@
 import { NativeModules } from 'react-native'
 import { getData, saveData } from '@/plugins/storage'
-import { getConfig as getServerConfig } from '@/core/bydsync'
+import { getConfig as getServerConfig, loadConfig as loadServerConfig } from '@/core/bydsync'
 
 /**
  * WireGuard 节点加速（仅本应用分流）
@@ -88,7 +88,16 @@ export const connectWg = async(conf = config) => {
   if (!text) throw new Error('WireGuard 配置为空')
   // 传入服务端曲库 host：原生侧会把它的 IP 追加进 AllowedIPs，
   // 否则内网地址（如 10.168.3.150）的流量不会进入隧道。
-  const ok = await nativeWg.connect(text, getServerConfig().host)
+  // 启动自动连接时服务端配置可能还没加载，这里按需补一次。
+  let routeHost = getServerConfig().host
+  if (!routeHost) {
+    try {
+      routeHost = (await loadServerConfig()).host
+    } catch (err) {
+      // 读取失败则不追加路由，不影响连接本身
+    }
+  }
+  const ok = await nativeWg.connect(text, routeHost)
   return ok
 }
 
