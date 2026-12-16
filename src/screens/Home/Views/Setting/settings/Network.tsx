@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useState } from 'react'
-import { ScrollView, TextInput, View } from 'react-native'
+import { TextInput, View } from 'react-native'
 
 import Section from '../components/Section'
 import Button from '../components/Button'
@@ -134,7 +134,7 @@ export default memo(() => {
   const stateText = status.up ? t('setting_wg_connected') : t('setting_wg_disconnected')
 
   return (
-    <ScrollView style={styles.container} keyboardShouldPersistTaps="always">
+    <>
       <Section title={t('setting_wg')}>
         <View style={styles.tipRow}>
           <Text size={11} color={theme['c-350']}>{t('setting_wg_tip')}</Text>
@@ -222,14 +222,11 @@ export default memo(() => {
           <Button onPress={handleSaveServer} disabled={serverBusy}>{t('setting_server_apply')}</Button>
         </View>
       </Section>
-    </ScrollView>
+    </>
   )
 })
 
 const styles = createStyle({
-  container: {
-    flex: 1,
-  },
   tipRow: {
     paddingLeft: 25,
     paddingRight: 25,
