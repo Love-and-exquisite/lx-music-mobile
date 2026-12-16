@@ -20,6 +20,7 @@ import com.wireguard.config.BadConfigException;
 import com.wireguard.config.Config;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.List;
@@ -236,7 +237,7 @@ public class WgModule extends ReactContextBaseJavaModule {
    * 并删掉配置里的 IncludedApplications / ExcludedApplications
    * （二者同时非空会让 Interface.Builder 抛 BAD_CONFIG）。
    */
-  private Config parseConfig(final String conf) throws BadConfigException {
+  private Config parseConfig(final String conf) throws IOException, BadConfigException {
     final String pkg = getReactApplicationContext().getPackageName();
     final String[] lines = conf.split("\\r\\n|\\r|\\n");
     final List<String> out = new ArrayList<>(lines.length + 2);
@@ -267,7 +268,13 @@ public class WgModule extends ReactContextBaseJavaModule {
       out.add(0, "IncludedApplications = " + pkg);
       out.add(0, "[Interface]");
     }
-    return Config.parse(new BufferedReader(new StringReader(String.join("\n", out))));
+    // 不用 String.join：minSdk 21 上 java.lang.String.join 需要 API 26
+    final StringBuilder sb = new StringBuilder(conf.length() + 64);
+    for (int i = 0; i < out.size(); i++) {
+      if (i > 0) sb.append('\n');
+      sb.append(out.get(i));
+    }
+    return Config.parse(new BufferedReader(new StringReader(sb.toString())));
   }
 
   private String wgErrorCode(final Throwable t) {
