@@ -24,3 +24,9 @@
   **[] $VALUES;
   public *;
 }
+
+# WireGuard tunnel AAR 未自带 proguard 规则，GoBackend 通过反射/JNI 加载，需整包保留
+-keep class com.wireguard.** { *; }
+-keepclassmembers class com.wireguard.** { *; }
+-dontwarn com.wireguard.**
+

@@ -10,6 +10,7 @@ import initCommonState from './common'
 import { initDeeplink } from './deeplink'
 import { initLocalMusic } from '@/core/local'
 import { initVoice } from '@/core/voice'
+import { initWg } from '@/core/wg/init'
 import { setApiSource } from '@/core/apiSource'
 import commonActions from '@/store/common/action'
 import settingState from '@/store/setting/state'
@@ -68,6 +69,9 @@ export default async() => {
 
   initVoice()
   bootLog('Voice command inited.')
+
+  void initWg()
+  bootLog('WireGuard inited.')
 
   void initSync(setting)
   bootLog('Sync inited.')

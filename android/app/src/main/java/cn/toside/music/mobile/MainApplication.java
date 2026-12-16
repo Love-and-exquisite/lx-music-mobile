@@ -23,6 +23,7 @@ import cn.toside.music.mobile.voice.VoicePackage;
 import cn.toside.music.mobile.voice.BydVoiceBridge;
 import cn.toside.music.mobile.voice.VoiceRegistrar;
 import cn.toside.music.mobile.voice.VoiceWakeReceiver;
+import cn.toside.music.mobile.wg.WgPackage;
 
 public class MainApplication extends NavigationApplication {
 
@@ -46,6 +47,7 @@ public class MainApplication extends NavigationApplication {
           packages.add(new UserApiPackage());
           packages.add(new VoicePackage());
           packages.add(new TagPackage());
+          packages.add(new WgPackage());
           return packages;
         }
 

@@ -1,0 +1,94 @@
+import { NativeModules } from 'react-native'
+import { getData, saveData } from '@/plugins/storage'
+
+/**
+ * WireGuard 节点加速（仅本应用分流）
+ *
+ * 原生 WgModule 基于 wireguard-android 的 GoBackend，连接时会把本应用包名
+ * 写进 IncludedApplications，因此只有音乐播放器自己的流量走隧道，
+ * 车机里其他 App（OTA、系统服务、其他音源）不受影响。
+ *
+ * 典型用途：服务端曲库（Music Tag Web / Subsonic）部署在家里或内网，
+ * 车机用 4G 时通过 WireGuard 才能访问。
+ */
+
+/** prepare() 的结果：已授权 / 刚授权 / 被拒绝 / 无法弹框 / 已有弹框在等 */
+export type WgPrepareResult = 'already' | 'granted' | 'denied' | 'cancelled' | 'pending'
+
+interface WgNativeModule {
+  getVersion: () => Promise<string>
+  isPrepared: () => Promise<boolean>
+  prepare: () => Promise<WgPrepareResult>
+  connect: (conf: string) => Promise<boolean>
+  disconnect: () => Promise<boolean>
+  isConnected: () => Promise<boolean>
+  getStatus: () => Promise<WgStatus>
+}
+
+export interface WgStatus {
+  up: boolean
+  version: string
+  authorized: boolean
+}
+
+const CONF_KEY = 'wg_conf'
+const AUTO_KEY = 'wg_auto_connect'
+
+const nativeWg: WgNativeModule | undefined = NativeModules.WgModule
+
+export const isWgSupported = nativeWg != null
+
+let config = ''
+let autoConnect = false
+
+export const getWgConfig = () => config
+export const isAutoConnect = () => autoConnect
+
+export const loadWgConfig = async() => {
+  const [conf, auto] = await Promise.all([
+    getData<string>(CONF_KEY),
+    getData<boolean>(AUTO_KEY),
+  ])
+  config = conf ?? ''
+  autoConnect = auto ?? false
+  return { config, autoConnect }
+}
+
+export const saveWgConfig = async(conf: string, auto = autoConnect) => {
+  config = conf ?? ''
+  autoConnect = auto
+  await Promise.all([
+    saveData(CONF_KEY, config),
+    saveData(AUTO_KEY, autoConnect),
+  ])
+}
+
+export const getWgStatus = async(): Promise<WgStatus> => {
+  if (!nativeWg) return { up: false, version: '', authorized: false }
+  return nativeWg.getStatus()
+}
+
+export const getWgVersion = async() => nativeWg ? nativeWg.getVersion() : ''
+
+export const isWgPrepared = async() => nativeWg ? nativeWg.isPrepared() : false
+
+/** 弹系统 VPN 授权框；已授权则直接返回 already */
+export const prepareWg = async() => nativeWg ? nativeWg.prepare() : 'already'
+
+export const connectWg = async(conf = config) => {
+  if (!nativeWg) throw new Error('当前版本未内置 WireGuard')
+  const text = (conf || '').trim()
+  if (!text) throw new Error('WireGuard 配置为空')
+  const ok = await nativeWg.connect(text)
+  return ok
+}
+
+export const disconnectWg = async() => nativeWg ? nativeWg.disconnect() : true
+
+export const isWgConnected = async() => nativeWg ? nativeWg.isConnected() : false
+
+/** 配置里是否已包含可用的 Interface/Peer 段，用于简单校验 */
+export const looksLikeWgConfig = (text: string) => {
+  const s = (text || '').toLowerCase()
+  return s.includes('[interface]') && s.includes('privatekey') && s.includes('[peer]')
+}

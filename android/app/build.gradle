@@ -197,6 +197,8 @@ dependencies {
     implementation 'androidx.media:media:1.7.0'
     // 「缓存到本地」需要用 DocumentFile 往 SAF 目录写文件
     implementation 'androidx.documentfile:documentfile:1.1.0'
+    // WireGuard：内置 wireguard-go + GoBackend，用于「仅本应用走隧道」的节点加速
+    implementation 'com.wireguard.android:tunnel:1.0.20230706'
 
   if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
