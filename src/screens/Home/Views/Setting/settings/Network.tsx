@@ -27,6 +27,13 @@ import {
   type BydSyncConfig,
 } from '@/core/bydsync'
 
+const formatBytes = (n: number) => {
+  if (!n) return '0 B'
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  return `${(n / 1024 / 1024).toFixed(2)} MB`
+}
+
 /**
  * 网络设置：节点加速（WireGuard，仅本应用分流）与服务端曲库地址。
  *
@@ -64,6 +71,13 @@ export default memo(() => {
     void loadServerConfig().then(setServer)
     void getWgVersion().then(setVersion).catch(() => {})
     void refreshStatus()
+  }, [refreshStatus])
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      void refreshStatus()
+    }, 5000)
+    return () => clearInterval(timer)
   }, [refreshStatus])
 
   const handleSaveConf = () => {
@@ -188,6 +202,20 @@ export default memo(() => {
                   <Text size={11} color={theme['c-350']} style={styles.statusLine}>
                     {t('setting_wg_version')}: {version}
                   </Text>
+                )
+              : null
+          }
+          {
+            status.up
+              ? (
+                  <>
+                    <Text size={11} color={theme['c-350']} style={styles.statusLine}>
+                      {t('setting_wg_traffic')}: {formatBytes(status.tx ?? 0)} / {formatBytes(status.rx ?? 0)}
+                    </Text>
+                    <Text size={11} color={theme['c-350']} style={styles.statusLine}>
+                      {t('setting_wg_handshake')}: {status.handshake ? new Date(status.handshake).toLocaleTimeString() : '-'}
+                    </Text>
+                  </>
                 )
               : null
           }

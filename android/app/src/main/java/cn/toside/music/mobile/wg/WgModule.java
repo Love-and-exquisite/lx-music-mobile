@@ -15,9 +15,11 @@ import com.facebook.react.bridge.WritableMap;
 import com.wireguard.android.backend.Backend;
 import com.wireguard.android.backend.BackendException;
 import com.wireguard.android.backend.GoBackend;
+import com.wireguard.android.backend.Statistics;
 import com.wireguard.android.backend.Tunnel;
 import com.wireguard.config.BadConfigException;
 import com.wireguard.config.Config;
+import com.wireguard.crypto.Key;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -227,6 +229,29 @@ public class WgModule extends ReactContextBaseJavaModule {
         result.putBoolean("up", getBackend().getState(tunnel) == Tunnel.State.UP);
         result.putString("version", backend.getVersion());
         result.putBoolean("authorized", VpnService.prepare(getReactApplicationContext()) == null);
+        try {
+          final Statistics stat = backend.getStatistics(tunnel);
+          if (stat != null) {
+            long rx = 0;
+            long tx = 0;
+            long handshake = 0;
+            final Key[] peers = stat.peers();
+            if (peers != null) {
+              for (final Key key : peers) {
+                final Statistics.PeerStats ps = stat.peer(key);
+                if (ps == null) continue;
+                rx += ps.rxBytes();
+                tx += ps.txBytes();
+                if (ps.latestHandshakeEpochMillis() > handshake) handshake = ps.latestHandshakeEpochMillis();
+              }
+            }
+            result.putDouble("rx", rx);
+            result.putDouble("tx", tx);
+            result.putDouble("handshake", handshake);
+          }
+        } catch (Throwable ignored) {
+          // 统计信息读取失败不影响状态返回
+        }
         p.resolve(result);
       } catch (Throwable t) {
         p.reject(wgErrorCode(t), message(t));

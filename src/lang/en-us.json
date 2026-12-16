@@ -630,6 +630,8 @@
     "setting_wg_server": "Server library reachability",
     "setting_wg_server_ok": "Connected",
     "setting_wg_server_fail": "Connection failed",
+    "setting_wg_traffic": "Tunnel traffic (tx/rx)",
+    "setting_wg_handshake": "Last handshake",
   "setting_wg_conf": "Config",
   "setting_wg_conf_placeholder": "[Interface]\nPrivateKey = ...\nAddress = 10.0.0.2/32\nDNS = 10.0.0.1\n\n[Peer]\nPublicKey = ...\nEndpoint = 1.2.3.4:51820\nAllowedIPs = 0.0.0.0/0",
   "setting_wg_save": "Save config",

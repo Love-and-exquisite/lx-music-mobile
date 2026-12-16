@@ -30,6 +30,12 @@ export interface WgStatus {
   up: boolean
   version: string
   authorized: boolean
+  /** 隧道累计发送字节数 */
+  tx?: number
+  /** 隧道累计接收字节数 */
+  rx?: number
+  /** 最近一次握手的时间戳（毫秒），0 表示尚未握手 */
+  handshake?: number
 }
 
 const CONF_KEY = 'wg_conf'

@@ -630,6 +630,8 @@
     "setting_wg_server": "伺服器曲庫連通性",
     "setting_wg_server_ok": "連線正常",
     "setting_wg_server_fail": "連線失敗",
+    "setting_wg_traffic": "通道流量（傳送/接收）",
+    "setting_wg_handshake": "最近握手",
   "setting_wg_conf": "設定內容",
   "setting_wg_conf_placeholder": "[Interface]\nPrivateKey = ...\nAddress = 10.0.0.2/32\nDNS = 10.0.0.1\n\n[Peer]\nPublicKey = ...\nEndpoint = 1.2.3.4:51820\nAllowedIPs = 0.0.0.0/0",
   "setting_wg_save": "儲存設定",
