@@ -30,3 +30,11 @@
 -keepclassmembers class com.wireguard.** { *; }
 -dontwarn com.wireguard.**
 
+# wireguard-go 用 GetMethodID("getName") 反射调用 Tunnel 实现，
+# 名字被混淆后隧道会永远拿不到状态；同时 NativeModule 也需要按类名反射注册
+-keep class cn.toside.music.mobile.wg.** { *; }
+-keepclassmembers class cn.toside.music.mobile.wg.** {
+  <methods>;
+  <fields>;
+}
+
