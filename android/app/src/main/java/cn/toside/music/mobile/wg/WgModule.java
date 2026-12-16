@@ -22,6 +22,8 @@ import com.wireguard.config.Config;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
+import java.net.Inet4Address;
+import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -172,7 +174,7 @@ public class WgModule extends ReactContextBaseJavaModule {
 
   /** @return 是否连接成功 */
   @ReactMethod
-  public void connect(final String conf, final Promise p) {
+  public void connect(final String conf, final String routeHost, final Promise p) {
     if (TextUtils.isEmpty(conf)) {
       p.reject("E_PARAM", "WireGuard 配置为空");
       return;
@@ -180,7 +182,7 @@ public class WgModule extends ReactContextBaseJavaModule {
     new Thread(() -> {
       synchronized (LOCK) {
         try {
-          final Config config = parseConfig(conf);
+          final Config config = parseConfig(conf, routeHost);
           final Tunnel.State state = getBackend().setState(tunnel, Tunnel.State.UP, config);
           p.resolve(state == Tunnel.State.UP);
         } catch (Throwable t) {
@@ -237,7 +239,7 @@ public class WgModule extends ReactContextBaseJavaModule {
    * 并删掉配置里的 IncludedApplications / ExcludedApplications
    * （二者同时非空会让 Interface.Builder 抛 BAD_CONFIG）。
    */
-  private Config parseConfig(final String conf) throws IOException, BadConfigException {
+  private Config parseConfig(final String conf, final String routeHost) throws IOException, BadConfigException {
     final String pkg = getReactApplicationContext().getPackageName();
     final String[] lines = conf.split("\\r\\n|\\r|\\n");
     final List<String> out = new ArrayList<>(lines.length + 2);
@@ -268,6 +270,7 @@ public class WgModule extends ReactContextBaseJavaModule {
       out.add(0, "IncludedApplications = " + pkg);
       out.add(0, "[Interface]");
     }
+    injectServerRoutes(out, routeHost);
     // 不用 String.join：minSdk 21 上 java.lang.String.join 需要 API 26
     final StringBuilder sb = new StringBuilder(conf.length() + 64);
     for (int i = 0; i < out.size(); i++) {
@@ -275,6 +278,104 @@ public class WgModule extends ReactContextBaseJavaModule {
       sb.append(out.get(i));
     }
     return Config.parse(new BufferedReader(new StringReader(sb.toString())));
+  }
+
+  /**
+   * 服务端曲库常在内网地址（如 10.168.3.150），若 WireGuard 配置的 AllowedIPs
+   * 只写了隧道网段（如 10.7.0.0/24），发往内网服务端的包不会进入隧道，
+   * 表现为“VPN 已连接但服务端曲库连不上”。连接前把服务端 host 对应 IP
+   * 以 /32（IPv6 /128）追加进每个 [Peer] 的 AllowedIPs，已有条目保持不变。
+   */
+  private static void injectServerRoutes(final List<String> lines, final String routeHost) {
+    final List<String> cidrs = buildRouteCidrs(routeHost);
+    if (cidrs.isEmpty()) return;
+    for (int i = 0; i < lines.size(); i++) {
+      final String t = lines.get(i).trim();
+      if (!t.equalsIgnoreCase("[Peer]")) continue;
+      int blockEnd = lines.size();
+      for (int j = i + 1; j < lines.size(); j++) {
+        final String tj = lines.get(j).trim();
+        if (tj.startsWith("[") && tj.endsWith("]")) {
+          blockEnd = j;
+          break;
+        }
+      }
+      int allowedIdx = -1;
+      for (int j = i + 1; j < blockEnd; j++) {
+        final String tj = lines.get(j).trim();
+        final int eq = tj.indexOf('=');
+        if (eq > 0 && tj.substring(0, eq).trim().equalsIgnoreCase("AllowedIPs")) {
+          allowedIdx = j;
+          break;
+        }
+      }
+      if (allowedIdx >= 0) {
+        final String line = lines.get(allowedIdx);
+        final int eq = line.indexOf('=');
+        final String value = eq >= 0 ? line.substring(eq + 1) : "";
+        final List<String> parts = new ArrayList<>();
+        for (final String s : value.split(",")) {
+          final String v = s.trim();
+          if (!v.isEmpty()) parts.add(v);
+        }
+        for (final String c : cidrs) {
+          boolean exists = false;
+          for (final String v : parts) {
+            if (v.equalsIgnoreCase(c)) {
+              exists = true;
+              break;
+            }
+          }
+          if (!exists) parts.add(c);
+        }
+        final StringBuilder v = new StringBuilder("AllowedIPs = ");
+        for (int k = 0; k < parts.size(); k++) {
+          if (k > 0) v.append(", ");
+          v.append(parts.get(k));
+        }
+        lines.set(allowedIdx, v.toString());
+      } else {
+        final StringBuilder v = new StringBuilder("AllowedIPs = ");
+        for (int k = 0; k < cidrs.size(); k++) {
+          if (k > 0) v.append(", ");
+          v.append(cidrs.get(k));
+        }
+        lines.add(blockEnd, v.toString());
+      }
+    }
+  }
+
+  /** 把服务端 host（可带协议/端口/路径）解析成 AllowedIPs 用的 CIDR 列表。 */
+  private static List<String> buildRouteCidrs(final String routeHost) {
+    final List<String> cidrs = new ArrayList<>();
+    if (routeHost == null) return cidrs;
+    String h = routeHost.trim();
+    if (h.isEmpty()) return cidrs;
+    final int scheme = h.indexOf("://");
+    if (scheme >= 0) h = h.substring(scheme + 3);
+    final int slash = h.indexOf('/');
+    if (slash >= 0) h = h.substring(0, slash);
+    if (h.startsWith("[")) {
+      final int end = h.indexOf(']');
+      if (end > 0) h = h.substring(1, end);
+    } else {
+      final int colon = h.indexOf(':');
+      final int lastColon = h.lastIndexOf(':');
+      if (colon >= 0 && colon == lastColon) h = h.substring(0, colon);
+    }
+    if (h.isEmpty()) return cidrs;
+    try {
+      final InetAddress[] addrs = InetAddress.getAllByName(h);
+      for (final InetAddress a : addrs) {
+        String ip = a.getHostAddress();
+        final int zone = ip.indexOf('%');
+        if (zone >= 0) ip = ip.substring(0, zone);
+        cidrs.add(ip + (a instanceof Inet4Address ? "/32" : "/128"));
+      }
+    } catch (Throwable ignored) {
+      // 无法解析（例如域名在当前网络下不可达）时不追加，不影响连接本身
+    }
+    return cidrs;
   }
 
   private String wgErrorCode(final Throwable t) {

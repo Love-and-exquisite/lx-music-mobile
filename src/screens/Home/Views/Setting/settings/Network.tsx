@@ -44,6 +44,8 @@ export default memo(() => {
   const [version, setVersion] = useState('')
   const [server, setServer] = useState<BydSyncConfig>({ host: '', user: '', pass: '' })
   const [serverBusy, setServerBusy] = useState(false)
+  const [serverState, setServerState] = useState<'idle' | 'ok' | 'fail'>('idle')
+  const [serverStateMsg, setServerStateMsg] = useState('')
 
   const refreshStatus = useCallback(async() => {
     if (!isWgSupported) return
@@ -95,6 +97,16 @@ export default memo(() => {
       await connectWg(conf)
       await refreshStatus()
       toast(t('setting_wg_connected'))
+      if (server.host.trim()) {
+        try {
+          await pingServer()
+          setServerState('ok')
+          setServerStateMsg('')
+        } catch (err: any) {
+          setServerState('fail')
+          setServerStateMsg(err?.message ?? String(err))
+        }
+      }
     } catch (err: any) {
       toast(t('setting_wg_failed', { msg: err?.message ?? String(err) }), 'long')
     } finally {
@@ -123,9 +135,13 @@ export default memo(() => {
     try {
       await saveServerConfig(server)
       await pingServer()
+      setServerState('ok')
+      setServerStateMsg('')
       toast(t('setting_wg_saved'))
     } catch (err: any) {
-      toast(t('server_music_connect_failed'), 'long')
+      setServerState('fail')
+      setServerStateMsg(err?.message ?? String(err))
+      toast(`${t('server_music_connect_failed')}: ${err?.message ?? String(err)}`, 'long')
     } finally {
       setServerBusy(false)
     }
@@ -171,6 +187,15 @@ export default memo(() => {
               ? (
                   <Text size={11} color={theme['c-350']} style={styles.statusLine}>
                     {t('setting_wg_version')}: {version}
+                  </Text>
+                )
+              : null
+          }
+          {
+            server.host.trim()
+              ? (
+                  <Text size={11} color={theme['c-350']} style={styles.statusLine}>
+                    {t('setting_wg_server')}: {serverState === 'ok' ? t('setting_wg_server_ok') : serverState === 'fail' ? `${t('setting_wg_server_fail')}${serverStateMsg ? ` (${serverStateMsg})` : ''}` : '-'}
                   </Text>
                 )
               : null

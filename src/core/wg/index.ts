@@ -1,5 +1,6 @@
 import { NativeModules } from 'react-native'
 import { getData, saveData } from '@/plugins/storage'
+import { getConfig as getServerConfig } from '@/core/bydsync'
 
 /**
  * WireGuard 节点加速（仅本应用分流）
@@ -19,7 +20,7 @@ interface WgNativeModule {
   getVersion: () => Promise<string>
   isPrepared: () => Promise<boolean>
   prepare: () => Promise<WgPrepareResult>
-  connect: (conf: string) => Promise<boolean>
+  connect: (conf: string, routeHost: string) => Promise<boolean>
   disconnect: () => Promise<boolean>
   isConnected: () => Promise<boolean>
   getStatus: () => Promise<WgStatus>
@@ -79,7 +80,9 @@ export const connectWg = async(conf = config) => {
   if (!nativeWg) throw new Error('当前版本未内置 WireGuard')
   const text = (conf || '').trim()
   if (!text) throw new Error('WireGuard 配置为空')
-  const ok = await nativeWg.connect(text)
+  // 传入服务端曲库 host：原生侧会把它的 IP 追加进 AllowedIPs，
+  // 否则内网地址（如 10.168.3.150）的流量不会进入隧道。
+  const ok = await nativeWg.connect(text, getServerConfig().host)
   return ok
 }
 
