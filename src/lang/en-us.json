@@ -592,6 +592,7 @@
   "setting_local_music_perf_none": "No scan yet. Rescan to see timings and cache hit counts.",
   "nav_server": "Server Library",
   "server_music_form_tip": "Enter the Music Tag Web server address and account (e.g. http://10.168.3.150:8001), then browse songs, albums, artists and genres.",
+  "server_music_form_tip_settings": "You can also fill this in under Settings → Network; both places save the same config.",
   "server_music_host": "Server address",
   "server_music_user": "Username",
   "server_music_pass": "Password",

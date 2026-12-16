@@ -393,6 +393,7 @@ export default memo(() => {
     return (
       <View style={styles.form}>
         <Text size={12} color={theme['c-350']} style={styles.formTip}>{t('server_music_form_tip')}</Text>
+        <Text size={11} color={theme['c-350']} style={styles.formTip}>{t('server_music_form_tip_settings')}</Text>
         <View style={styles.field}>
           <Text size={12} color={theme['c-350']} style={styles.fieldLabel}>{t('server_music_host')}</Text>
           <TextInput

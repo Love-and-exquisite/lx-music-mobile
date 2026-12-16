@@ -592,6 +592,7 @@
   "setting_local_music_perf_none": "還沒有掃描記錄，重新掃描後這裡會顯示耗時與快取命中情況。",
   "nav_server": "伺服器曲庫",
   "server_music_form_tip": "填入 Music Tag Web 伺服器位址與帳號（例如 http://10.168.3.150:8001），連線後可瀏覽伺服器的歌曲、專輯、藝術家與風格。",
+  "server_music_form_tip_settings": "也可以直接到「設定 → 網路」裡填寫，兩處儲存的是同一份設定。",
   "server_music_host": "伺服器位址",
   "server_music_user": "使用者名稱",
   "server_music_pass": "密碼",
