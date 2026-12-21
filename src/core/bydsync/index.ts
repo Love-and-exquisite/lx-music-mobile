@@ -75,6 +75,7 @@ const hexOf = (str: string) => {
 let config: BydSyncConfig = { host: '', user: '', pass: '' }
 let loggedIn = false
 let loginTask: Promise<void> | null = null
+let configLoaded = false
 
 type ConfigListener = () => void
 const configListeners = new Set<ConfigListener>()
@@ -110,6 +111,13 @@ export const loadConfig = async(): Promise<BydSyncConfig> => {
   ])
   config = { host: trimHost(host ?? ''), user: user ?? '', pass: pass ?? '' }
   loggedIn = false
+  configLoaded = true
+  return config
+}
+
+/** 语音点歌等冷启动路径用：没读过存储时先读一次，避免误判「没有服务器」 */
+export const ensureConfigLoaded = async(): Promise<BydSyncConfig> => {
+  if (!configLoaded) await loadConfig()
   return config
 }
 

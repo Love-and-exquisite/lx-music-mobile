@@ -3,6 +3,7 @@ import { LOCAL_LIST_ID, LIST_IDS } from '@/config/constant'
 import { play, pause, playNext, playPrev, playList, togglePlay } from '@/core/player/player'
 import { getListMusics, setTempList } from '@/core/list'
 import { search } from '@/core/search/music'
+import { ensureConfigLoaded, searchTracks, toMusicInfo } from '@/core/bydsync'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import listState from '@/store/list/state'
@@ -137,6 +138,21 @@ const playMusics = async(listId: string, list: LX.Music.MusicInfoLocal[]) => {
   await playList(LIST_IDS.TEMP, 0)
 }
 
+/** 服务器曲库（Music Tag Web / Subsonic）模糊搜索，没配服务器就跳过 */
+const searchServerMusics = async(keyword?: string | null, artist?: string | null) => {
+  const text = [keyword, artist].filter(v => !!v && v.trim().length > 0).join(' ').trim()
+  if (!text) return []
+  try {
+    const cfg = await ensureConfigLoaded()
+    if (!cfg.host) return []
+    const res = await searchTracks(text, 1, 30)
+    return res.items.map(track => toMusicInfo(track)).slice(0, 30)
+  } catch (err: any) {
+    log.warn('voice server search failed: ' + (err?.message ?? String(err)))
+    return []
+  }
+}
+
 const handleSearchPlay = async(keyword?: string | null, artist?: string | null) => {
   const text = [keyword, artist].filter(v => !!v && v.trim().length > 0).join(' ').trim()
   if (!text) return
@@ -149,7 +165,15 @@ const handleSearchPlay = async(keyword?: string | null, artist?: string | null) 
     return
   }
 
-  // 2) 在线音源兜底
+  // 2) 本地没有，再查服务器曲库（设置里配过才查）
+  const serverList = await searchServerMusics(keyword, artist)
+  if (serverList.length) {
+    log.info(`voice play server: ${text} (${serverList.length})`)
+    await playMusics(`voice_server_${Date.now()}`, serverList)
+    return
+  }
+
+  // 3) 在线音源兜底
   const source = (settingState.setting as any)['search.temp_source'] ?? 'kw'
   log.info(`voice search play: ${text} (${source})`)
   const result = await searchOnline(text, source)
