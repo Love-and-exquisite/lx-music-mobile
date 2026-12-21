@@ -163,6 +163,9 @@ sendBroadcast(i);
 | `android/.../voice/VoiceDiagnostics.java` | 诊断信息采集（面板数据源） |
 | `android/.../voice/VoiceAccessibilityService.java` | 无障碍抢答兜底 |
 | `src/core/voice/index.ts` | JS 侧命令处理（搜歌、播放控制、状态上报） |
+| `android/.../voice/SpeechModule.java` | 应用内「语音输入」：自己录音 / 系统语音对话框 / 拉起小迪三种通道，把说的话变成文字 |
+| `src/core/speech/index.ts` | JS 侧语音输入封装（权限、通道回退、错误码） |
+| `src/components/common/VoiceInputButton.tsx` | 搜索框旁的「语音」按钮 |
 | `src/screens/Home/Views/Setting/settings/List/LocalMusic.tsx` | 设置页可视化面板 |
 
 ---
@@ -170,3 +173,34 @@ sendBroadcast(i);
 ### 如果你要做的是“另一个 App”
 
 把上面 1–6 抄过去即可，**不用改小迪、不用 root**。最小可用版本 = Manifest Receiver + extras 兜底解析 + `NOTIFY_AUTOVOICE_CURRENT_STATE` 状态上报 + `MediaBrowserService`。AIDL 注册可以后加，实测它对“点歌能不能到”影响很大。
+
+---
+
+## 七、应用内语音输入（点按钮说话 → 变成搜索词）
+
+前面几节是「小迪 → 本应用」的下行通道；这一节是反方向：**用户主动点应用里的「语音」按钮**，
+把说的话取回来填进搜索框（歌名/歌手），适合车机上打字麻烦的场景。
+
+入口：搜索页输入框右侧的「语音」按钮（`src/components/common/VoiceInputButton.tsx`）。
+点击后按可靠性依次尝试三条通道，任一成功即返回文字并直接触发搜索：
+
+| 通道 | 实现 | 前提 | 说明 |
+|---|---|---|---|
+| `system` | `android.speech.SpeechRecognizer` | 车机存在识别服务 + 录音权限 | 最直接，能拿到结果；权限在首次点击时申请 |
+| `dialog` | `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` 对话框 | 车机有语音输入界面 | 由系统界面录音，**不需要**录音权限 |
+| `assistant` | 拉起小迪（`com.byd.autovoice`），截获它发给本应用的 `AUTOVOICE_SEARCH` 广播里的歌名 | 本应用是车机「默认音乐」（见第三节） | 兼容性最好；捕获期间的指令只当输入文字，不会顺带播放 |
+
+实现要点：
+
+- 原生模块名 `SpeechModule`（`android/.../voice/SpeechModule.java`），已注册进 `VoicePackage`；
+- `assistant` 通道靠 `VoicePendingStore.setCapture()` 占住下一条带歌名的指令：`VoiceReceiver.dispatch`
+  在捕获模式下把文字交给监听者并 **直接 return**，既不落盘也不转发 JS；
+- 超时（默认 15s）无结果会 reject `E_TIMEOUT`，JS 侧映射成 `timeout` 并提示重试；
+- 录音权限：`AndroidManifest.xml` 已声明 `RECORD_AUDIO`，JS 侧用 `PermissionsAndroid` 申请；
+- 调试：`adb logcat -s VoiceSpeech`（语音输入）、`VoiceCommand`（广播捕获）。
+
+```bash
+# 验证 assistant 通道：先确保本应用是车机「默认音乐」，再说「播放晴天」
+adb shell am broadcast -a com.byd.action.AUTOVOICE_SEARCH \
+  -n com.你的包名/.voice.VoiceReceiver --es EXTRA_KEYWORDS_SEARCH 晴天
+```

@@ -1,6 +1,8 @@
 import { useCallback, useRef, forwardRef, useImperativeHandle, useState } from 'react'
-// import { StyleSheet } from 'react-native'
+import { View } from 'react-native'
 import Input, { type InputType, type InputProps } from '@/components/common/Input'
+import VoiceInputButton from '@/components/common/VoiceInputButton'
+import { createStyle } from '@/utils/tools'
 
 export interface SearchInputProps {
   onChangeText: (text: string) => void
@@ -51,18 +53,37 @@ export default forwardRef<SearchInputType, SearchInputProps>(({ onChangeText, on
     onSubmit(text)
   }, [onSubmit])
 
+  // 语音输入：把识别到的文字直接填进输入框并触发搜索
+  const handleVoiceResult = useCallback((text: string) => {
+    setText(text)
+    onChangeText(text.trim())
+    onSubmit(text)
+  }, [onChangeText, onSubmit])
+
   return (
-    <Input
-      ref={inputRef}
-      placeholder="Search for something..."
-      value={text}
-      onChangeText={handleChangeText}
-      // style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
-      onBlur={onBlur}
-      onSubmitEditing={handleSubmit}
-      onClearText={handleClearText}
-      onTouchStart={onTouchStart}
-      clearBtn
-    />
+    <View style={styles.container}>
+      <Input
+        ref={inputRef}
+        placeholder="Search for something..."
+        value={text}
+        onChangeText={handleChangeText}
+        // style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
+        onBlur={onBlur}
+        onSubmitEditing={handleSubmit}
+        onClearText={handleClearText}
+        onTouchStart={onTouchStart}
+        clearBtn
+      />
+      <VoiceInputButton onResult={handleVoiceResult} />
+    </View>
   )
+})
+
+const styles = createStyle({
+  container: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
 })

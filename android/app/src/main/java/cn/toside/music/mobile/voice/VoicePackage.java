@@ -18,6 +18,9 @@ public class VoicePackage implements ReactPackage {
 
   @Override
   public List<NativeModule> createNativeModules(ReactApplicationContext reactContext) {
-    return Arrays.<NativeModule>asList(new VoiceModule(reactContext));
+    return Arrays.<NativeModule>asList(
+      new VoiceModule(reactContext),
+      new SpeechModule(reactContext)
+    );
   }
 }

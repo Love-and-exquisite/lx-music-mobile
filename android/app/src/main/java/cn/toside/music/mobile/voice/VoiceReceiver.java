@@ -187,7 +187,11 @@ public class VoiceReceiver extends BroadcastReceiver {
 
     if (TYPE_SEARCH_PLAY.equals(type) || TYPE_PLAYER.equals(type)
       || TYPE_CONTINUE_PLAY.equals(type) || TYPE_PLAY_FAVORITE.equals(type)) {
-      VoicePendingStore.save(context, type, keyword, artist, playerAction);
+      // 「语音输入」模式下由监听者拿走文字，不再落盘、不再转发给 JS，避免同时触发播放
+      if (VoicePendingStore.offer(context, type, keyword, artist, playerAction)) {
+        Log.i(TAG, "dispatch captured as voice input: " + keyword);
+        return;
+      }
     }
 
     ReactContext reactContext = getReactContext(context);

@@ -2,6 +2,7 @@ package cn.toside.music.mobile.voice;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.text.TextUtils;
 import android.util.Log;
 
 import org.json.JSONObject;
@@ -19,7 +20,43 @@ public class VoicePendingStore {
   /** 内存缓存, 避免刚写入就立刻读磁盘。 */
   private static String cache;
 
+  /**
+   * 「语音输入」模式：点击应用内的语音按钮、拉起小迪后，下一次带歌名的指令
+   * 应该被应用当成输入文字，而不是直接播放。此时指令交给监听者，不再落盘/转发 JS。
+   */
+  public interface CaptureListener {
+    void onCaptured(String type, String keyword, String artist, String playerAction);
+  }
+
+  private static CaptureListener captureListener;
+
   private VoicePendingStore() {
+  }
+
+  public static synchronized void setCapture(CaptureListener listener) {
+    captureListener = listener;
+  }
+
+  public static synchronized void clearCapture() {
+    captureListener = null;
+  }
+
+  /**
+   * 分发入口：处于「语音输入」模式时把指令交给监听者并返回 true（调用方应停止后续处理）。
+   */
+  public static synchronized boolean offer(Context context, String type, String keyword, String artist,
+                                           String playerAction) {
+    CaptureListener listener = captureListener;
+    if (listener != null && (!TextUtils.isEmpty(keyword) || !TextUtils.isEmpty(artist))) {
+      try {
+        listener.onCaptured(type, keyword, artist, playerAction);
+      } catch (Exception e) {
+        Log.w(TAG, "capture listener failed", e);
+      }
+      return true;
+    }
+    save(context, type, keyword, artist, playerAction);
+    return false;
   }
 
   public static synchronized void clear(Context context) {

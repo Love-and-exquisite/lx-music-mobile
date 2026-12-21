@@ -3,6 +3,7 @@ import { Animated, View, TouchableOpacity } from 'react-native'
 
 import Text from '@/components/common/Text'
 import Input, { type InputType } from '@/components/common/Input'
+import VoiceInputButton from '@/components/common/VoiceInputButton'
 
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
@@ -22,16 +23,24 @@ const SearchInput = forwardRef<SearchInputType, SearchInputProps>(({ onSearch },
     onSearch(text.trim())
   }
 
+  const handleVoiceResult = (text: string) => {
+    setText(text)
+    onSearch(text.trim())
+  }
+
   return (
-    <Input
-      onChangeText={handleChangeText}
-      placeholder="Search for something..."
-      value={text}
-      style={styles.input}
-      // onFocus={showTipList}
-      clearBtn
-      ref={ref}
-    />
+    <View style={styles.inputRow}>
+      <Input
+        onChangeText={handleChangeText}
+        placeholder="Search for something..."
+        value={text}
+        style={styles.input}
+        // onFocus={showTipList}
+        clearBtn
+        ref={ref}
+      />
+      <VoiceInputButton onResult={handleVoiceResult} />
+    </View>
   )
 })
 
@@ -158,6 +167,12 @@ const styles = createStyle({
   },
   input: {
     height: '100%',
+  },
+  inputRow: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   btn: {
     // flex: 1,
