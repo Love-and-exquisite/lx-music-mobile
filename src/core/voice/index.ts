@@ -139,13 +139,32 @@ const playMusics = async(listId: string, list: LX.Music.MusicInfoLocal[]) => {
 }
 
 /** 服务器曲库（Music Tag Web / Subsonic）模糊搜索，没配服务器就跳过 */
+const withTimeout = async<T>(task: Promise<T>, ms: number, fallback: T): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  try {
+    return await Promise.race([
+      task,
+      new Promise<T>(resolve => {
+        timer = setTimeout(() => { resolve(fallback) }, ms)
+      }),
+    ])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 const searchServerMusics = async(keyword?: string | null, artist?: string | null) => {
   const text = [keyword, artist].filter(v => !!v && v.trim().length > 0).join(' ').trim()
   if (!text) return []
   try {
     const cfg = await ensureConfigLoaded()
     if (!cfg.host) return []
-    const res = await searchTracks(text, 1, 30)
+    // 服务器在公网/内网都可能失联，别让语音命令一直等：5 秒没结果就当没查到
+    const res = await withTimeout(searchTracks(text, 1, 30), 5000, null)
+    if (!res) {
+      log.warn('voice server search timeout')
+      return []
+    }
     return res.items.map(track => toMusicInfo(track)).slice(0, 30)
   } catch (err: any) {
     log.warn('voice server search failed: ' + (err?.message ?? String(err)))
