@@ -610,6 +610,8 @@
   "server_music_connect_failed": "连接失败，请检查地址与账号",
   "server_music_host_required": "请填写服务器地址",
   "server_music_cancel": "关闭",
+  "server_music_need_config": "还没有配置服务端曲库。请到「设置 → 网络 → 服务端曲库」填写服务器地址、用户名和密码，保存后这里会自动连接。",
+  "server_music_retry": "重试",
   "server_music_back": "返回",
   "server_music_tab_song": "歌曲",
   "server_music_tab_genre": "风格",
@@ -658,6 +660,6 @@
   "setting_wg_unauthorized": "尚未授权 VPN，连接时会弹出系统授权框",
   "setting_wg_failed": "连接失败：{msg}",
   "setting_server": "服务端曲库",
-  "setting_server_tip": "服务端曲库（Music Tag Web / Subsonic）地址与账号，也可以在「服务端曲库」页里临时填写。",
+  "setting_server_tip": "服务端曲库（Music Tag Web / Subsonic）地址与账号，这里是唯一的填写入口，保存后「服务端曲库」页会自动按这份配置连接。",
   "setting_server_apply": "保存并连接"
 }

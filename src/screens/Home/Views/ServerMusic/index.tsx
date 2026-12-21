@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { FlatList, Image, TextInput, TouchableOpacity, View, type ListRenderItem } from 'react-native'
+import { FlatList, Image, TouchableOpacity, View, type ListRenderItem } from 'react-native'
 
 import { setTempList } from '@/core/list'
 import { playList } from '@/core/player/player'
@@ -16,12 +16,11 @@ import {
   isConfigured,
   loadConfig,
   logError,
+  onConfigChange,
   ping,
-  saveConfig,
   toMusicInfo,
   type BydSyncAlbum,
   type BydSyncArtist,
-  type BydSyncConfig,
   type BydSyncGenre,
   type BydSyncTrack,
 } from '@/core/bydsync'
@@ -35,6 +34,7 @@ import { scaleSizeH } from '@/utils/pixelRatio'
 import Text from '@/components/common/Text'
 import { Icon } from '@/components/common/Icon'
 import Loading from '@/components/common/Loading'
+import Button from '@/components/common/Button'
 
 const ITEM_HEIGHT = scaleSizeH(66)
 const SONG_ITEM_HEIGHT = scaleSizeH(56)
@@ -65,9 +65,10 @@ export default memo(() => {
   const theme = useTheme()
   const t = useI18n()
 
-  const [cfg, setCfg] = useState<BydSyncConfig>({ host: '', user: '', pass: '' })
   const [ready, setReady] = useState(false)
   const [connecting, setConnecting] = useState(false)
+  const [hostConfigured, setHostConfigured] = useState(false)
+  const [errMsg, setErrMsg] = useState('')
   const [tab, setTab] = useState<TabId>('song')
   const [songs, setSongs] = useState<BydSyncTrack[]>([])
   const [albums, setAlbums] = useState<BydSyncAlbum[]>([])
@@ -77,10 +78,10 @@ export default memo(() => {
   const [loadingMore, setLoadingMore] = useState(false)
   const [hasMore, setHasMore] = useState(true)
   const [detail, setDetail] = useState<DetailState>({ kind: 'none' })
-  const [showForm, setShowForm] = useState(false)
   const [selected, setSelected] = useState<Record<number, BydSyncTrack>>({})
   const [caching, setCaching] = useState(false)
   const pageRef = useRef(1)
+  const tabRef = useRef<TabId>('song')
 
   const selectedCount = Object.keys(selected).length
   const selectionMode = selectedCount > 0
@@ -147,38 +148,6 @@ export default memo(() => {
     }
   }, [t])
 
-  const connect = useCallback(async(config: BydSyncConfig, silent = false) => {
-    setConnecting(true)
-    try {
-      await saveConfig(config)
-      const version = await ping()
-      setReady(true)
-      setShowForm(false)
-      setDetail({ kind: 'none' })
-      if (!silent) toast(t('server_music_connected', { version }))
-      await loadList(tab, 1, true)
-    } catch (err) {
-      logError(err)
-      setReady(false)
-      if (!silent) toast(t('server_music_connect_failed'), 'long')
-    } finally {
-      setConnecting(false)
-    }
-  }, [loadList, t, tab])
-
-  useEffect(() => {
-    void (async() => {
-      const stored = await loadConfig()
-      setCfg(stored)
-      if (stored.host) {
-        await connect(stored, true)
-      } else {
-        setShowForm(true)
-      }
-    })()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   const playSongs = useCallback(async(list: BydSyncTrack[], index: number, album?: BydSyncAlbum | null) => {
     if (!list.length) return
     try {
@@ -230,8 +199,42 @@ export default memo(() => {
     }
   }, [t])
 
+  /** 只用「设置 → 网络 → 服务端曲库」里的配置连接；失败时把原因显示出来。 */
+  const applyConnection = useCallback(async(silent = false) => {
+    setConnecting(true)
+    setErrMsg('')
+    try {
+      const stored = await loadConfig()
+      setHostConfigured(!!stored.host)
+      if (!stored.host) {
+        setReady(false)
+        return
+      }
+      const version = await ping()
+      setReady(true)
+      setDetail({ kind: 'none' })
+      if (!silent) toast(t('server_music_connected', { version }))
+      await loadList(tabRef.current, 1, true)
+    } catch (err: any) {
+      logError(err)
+      setReady(false)
+      const message = err?.message ? String(err.message) : String(err)
+      setErrMsg(message)
+      if (!silent) toast(`${t('server_music_connect_failed')}\n${message}`, 'long')
+    } finally {
+      setConnecting(false)
+    }
+  }, [loadList, t])
+
+  useEffect(() => {
+    void applyConnection(true)
+    // 设置页保存配置后自动重连（设置页自己会提示结果，这里只在页面上显示状态）
+    return onConfigChange(() => { void applyConnection(true) })
+  }, [applyConnection])
+
   const handleTabPress = useCallback((nextTab: TabId) => {
     setTab(nextTab)
+    tabRef.current = nextTab
     setDetail({ kind: 'none' })
     setHasMore(true)
     pageRef.current = 1
@@ -346,9 +349,6 @@ export default memo(() => {
                 </TouchableOpacity>
               </>
               : <>
-                <TouchableOpacity style={styles.iconBtn} onPress={() => { setShowForm(v => !v) }}>
-                  <Icon name="setting" size={16} color={theme['c-font-label']} />
-                </TouchableOpacity>
                 <TouchableOpacity style={styles.iconBtn} onPress={() => { setDetail({ kind: 'none' }); void loadList(tab, 1, true) }}>
                   <Icon name="available_updates" size={16} color={theme['c-font-label']} />
                 </TouchableOpacity>
@@ -389,72 +389,23 @@ export default memo(() => {
     )
   }
 
-  const renderForm = () => {
+  /** 服务器地址不在本页填写，只读设置里的配置；连不上时把原因摆出来并给个重试。 */
+  const renderState = () => {
     return (
-      <View style={styles.form}>
-        <Text size={12} color={theme['c-350']} style={styles.formTip}>{t('server_music_form_tip')}</Text>
-        <Text size={11} color={theme['c-350']} style={styles.formTip}>{t('server_music_form_tip_settings')}</Text>
-        <View style={styles.field}>
-          <Text size={12} color={theme['c-350']} style={styles.fieldLabel}>{t('server_music_host')}</Text>
-          <TextInput
-            value={cfg.host}
-            onChangeText={host => { setCfg(prev => ({ ...prev, host })) }}
-            placeholder="http://10.168.3.150:8001"
-            placeholderTextColor={theme['c-350']}
-            style={{ ...styles.input, color: theme['c-font'], borderColor: theme['c-350'] }}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-        </View>
-        <View style={styles.field}>
-          <Text size={12} color={theme['c-350']} style={styles.fieldLabel}>{t('server_music_user')}</Text>
-          <TextInput
-            value={cfg.user}
-            onChangeText={user => { setCfg(prev => ({ ...prev, user })) }}
-            placeholder="admin"
-            placeholderTextColor={theme['c-350']}
-            style={{ ...styles.input, color: theme['c-font'], borderColor: theme['c-350'] }}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-        </View>
-        <View style={styles.field}>
-          <Text size={12} color={theme['c-350']} style={styles.fieldLabel}>{t('server_music_pass')}</Text>
-          <TextInput
-            value={cfg.pass}
-            onChangeText={pass => { setCfg(prev => ({ ...prev, pass })) }}
-            placeholder=""
-            placeholderTextColor={theme['c-350']}
-            style={{ ...styles.input, color: theme['c-font'], borderColor: theme['c-350'] }}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-        </View>
-        <View style={styles.formActions}>
-          <TouchableOpacity
-            style={{ ...styles.btn, backgroundColor: theme['c-primary'] }}
-            onPress={() => {
-              if (!cfg.host.trim()) {
-                toast(t('server_music_host_required'), 'long')
-                return
-              }
-              void connect(cfg)
-            }}
-            disabled={connecting}
-          >
-            <Text size={13} color={theme['c-primary-font']}>{connecting ? t('server_music_connecting') : t('server_music_connect')}</Text>
-          </TouchableOpacity>
-          {ready ? <TouchableOpacity style={{ ...styles.btn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { setShowForm(false) }}>
-            <Text size={13} color={theme['c-font']}>{t('server_music_cancel')}</Text>
-          </TouchableOpacity> : null}
-        </View>
+      <View style={styles.stateBox}>
+        <Text size={13} color={theme['c-font-label']} style={styles.stateText}>{hostConfigured ? t('server_music_connect_failed') : t('server_music_need_config')}</Text>
+        {hostConfigured && errMsg ? <Text size={11} color={theme['c-350']} style={styles.stateText}>{errMsg}</Text> : null}
+        {hostConfigured
+          ? <Button style={{ ...styles.retryBtn, backgroundColor: theme['c-primary'] }} onPress={() => { void applyConnection(false) }} disabled={connecting}>
+            <Text size={13} color={theme['c-primary-font']}>{connecting ? t('server_music_connecting') : t('server_music_retry')}</Text>
+          </Button>
+          : null}
       </View>
     )
   }
 
   const renderBody = () => {
-    if (showForm || !ready) return renderForm()
+    if (!ready) return connecting && !errMsg ? <Loading style={styles.loading} /> : renderState()
     if (loading) return <Loading style={styles.loading} />
     if (detail.kind == 'album') return renderSongList(detail.tracks, detail.album)
     if (detail.kind == 'genre') return renderSongList(detail.tracks)
@@ -509,13 +460,11 @@ export default memo(() => {
     )
   }
 
-  const current = getConfig()
-
   return (
     <View style={styles.container}>
       {renderHeader()}
-      {ready && !showForm
-        ? <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.hostLine}>{current.host}</Text>
+      {ready
+        ? <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.hostLine}>{getConfig().host}</Text>
         : null}
       <View style={styles.body}>{renderBody()}</View>
     </View>
@@ -576,11 +525,7 @@ const styles = createStyle({
   empty: { textAlign: 'center', marginTop: 40 },
   loading: { marginTop: 40 },
   footerLoading: { marginVertical: 12 },
-  form: { paddingHorizontal: 18, paddingTop: 10 },
-  formTip: { marginBottom: 14, lineHeight: 18 },
-  field: { marginBottom: 12 },
-  fieldLabel: { marginBottom: 6 },
-  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
-  formActions: { flexDirection: 'row', marginTop: 6 },
-  btn: { paddingHorizontal: 18, paddingVertical: 9, borderRadius: 18, marginRight: 10 },
+  stateBox: { paddingHorizontal: 24, paddingTop: 36, alignItems: 'center' },
+  stateText: { textAlign: 'center', lineHeight: 20, marginBottom: 12 },
+  retryBtn: { paddingHorizontal: 22, paddingVertical: 9, borderRadius: 18 },
 })

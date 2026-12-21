@@ -610,6 +610,8 @@
   "server_music_connect_failed": "Connection failed, check address and account",
   "server_music_host_required": "Please enter the server address",
   "server_music_cancel": "Close",
+  "server_music_need_config": "Server library is not configured yet. Fill in the address, user and password in Settings → Network → Server library; this page will connect automatically after you save.",
+  "server_music_retry": "Retry",
   "server_music_back": "Back",
   "server_music_tab_song": "Songs",
   "server_music_tab_genre": "Genres",
@@ -658,6 +660,6 @@
   "setting_wg_unauthorized": "VPN not authorized yet, the system dialog appears on connect",
   "setting_wg_failed": "Connect failed: {msg}",
   "setting_server": "Server library",
-  "setting_server_tip": "Address and account of the server library (Music Tag Web / Subsonic). You can also fill them on the Server library page.",
+  "setting_server_tip": "Address and account of the server library (Music Tag Web / Subsonic). This is the only place to edit them; the Server library page connects with this config after you save.",
   "setting_server_apply": "Save and connect"
 }

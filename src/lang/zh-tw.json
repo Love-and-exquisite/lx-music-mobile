@@ -610,6 +610,8 @@
   "server_music_connect_failed": "連線失敗，請檢查位址與帳號",
   "server_music_host_required": "請填寫伺服器位址",
   "server_music_cancel": "關閉",
+  "server_music_need_config": "尚未設定伺服器曲庫。請到「設定 → 網路 → 伺服器曲庫」填寫位址、帳號與密碼，儲存後這裡會自動連線。",
+  "server_music_retry": "重試",
   "server_music_back": "返回",
   "server_music_tab_song": "歌曲",
   "server_music_tab_genre": "風格",
@@ -658,6 +660,6 @@
   "setting_wg_unauthorized": "尚未授權 VPN，連線時會彈出系統授權框",
   "setting_wg_failed": "連線失敗：{msg}",
   "setting_server": "伺服器曲庫",
-  "setting_server_tip": "伺服器曲庫（Music Tag Web / Subsonic）位址與帳號，也可以在「伺服器曲庫」頁裡臨時填寫。",
+  "setting_server_tip": "伺服器曲庫（Music Tag Web / Subsonic）位址與帳號，這裡是唯一的填寫入口，儲存後「伺服器曲庫」頁會自動依這份設定連線。",
   "setting_server_apply": "儲存並連線"
 }

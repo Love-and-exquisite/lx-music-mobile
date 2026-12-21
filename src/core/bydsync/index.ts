@@ -76,6 +76,30 @@ let config: BydSyncConfig = { host: '', user: '', pass: '' }
 let loggedIn = false
 let loginTask: Promise<void> | null = null
 
+type ConfigListener = () => void
+const configListeners = new Set<ConfigListener>()
+
+/**
+ * 监听服务端曲库配置变更（设置页保存后触发），让「服务端曲库」页自动重连。
+ * 返回取消监听函数。
+ */
+export const onConfigChange = (listener: ConfigListener) => {
+  configListeners.add(listener)
+  return () => {
+    configListeners.delete(listener)
+  }
+}
+
+const emitConfigChange = () => {
+  configListeners.forEach(listener => {
+    try {
+      listener()
+    } catch (err) {
+      log.error(err)
+    }
+  })
+}
+
 export const getConfig = () => config
 
 export const loadConfig = async(): Promise<BydSyncConfig> => {
@@ -96,6 +120,8 @@ export const saveConfig = async(next: BydSyncConfig) => {
     saveData(USER_KEY, config.user),
     saveData(PASS_KEY, config.pass),
   ])
+  loggedIn = false
+  emitConfigChange()
 }
 
 export const isConfigured = () => !!config.host
