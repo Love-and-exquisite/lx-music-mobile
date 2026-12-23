@@ -261,15 +261,87 @@ export const getAlbum = async(id: string | number): Promise<{ album: BydSyncAlbu
   return { album: mapAlbum(data.album ?? {}), tracks: (data.tracks ?? []).map(mapTrack) }
 }
 
-export const getArtist = async(id: string | number): Promise<{ artist: BydSyncArtist, albums: BydSyncAlbum[] }> => {
-  const data = await api<{ artist?: any, albums?: any[] }>(`/manage/api/music/artists/${id}/`)
-  return { artist: mapArtist(data.artist ?? {}), albums: (data.albums ?? []).map(mapAlbum) }
+const normalizeArtistName = (name?: string) => (name ?? '').trim().toLowerCase()
+
+/** 按歌手名搜索曲库歌曲，并只保留 artist 字段包含该歌手名的歌曲 */
+const searchArtistTracks = async(name: string): Promise<BydSyncTrack[]> => {
+  const key = normalizeArtistName(name)
+  if (!key) return []
+  const PAGE = 200
+  const MAX_PAGES = 3
+  const seen = new Set<number>()
+  const matched: BydSyncTrack[] = []
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const res = await getTracks(page, PAGE, name)
+    for (const track of res.items) {
+      if (seen.has(track.id)) continue
+      const trackArtist = normalizeArtistName(track.artist)
+      if (trackArtist && trackArtist.includes(key)) {
+        seen.add(track.id)
+        matched.push(track)
+      }
+    }
+    if (res.items.length < PAGE || page * PAGE >= res.total) break
+  }
+  return matched
 }
 
+/**
+ * 艺术家详情：优先取详情接口里自带的歌曲（tracks / songs / top_tracks），
+ * 没有则按艺术家名搜索歌曲并过滤，保证点开艺术家看到的是他的歌而不是专辑。
+ */
+export const getArtist = async(id: string | number): Promise<{ artist: BydSyncArtist, tracks: BydSyncTrack[] }> => {
+  const data = await api<{
+    artist?: any
+    albums?: any[]
+    tracks?: any[]
+    songs?: any[]
+    top_tracks?: any[]
+    topTracks?: any[]
+  }>(`/manage/api/music/artists/${id}/`)
+  const artist = mapArtist(data.artist ?? {})
+  const rawTracks = [
+    ...(data.tracks ?? []),
+    ...(data.songs ?? []),
+    ...(data.top_tracks ?? data.topTracks ?? []),
+  ]
+  const embedded = new Map<number, BydSyncTrack>()
+  for (const raw of rawTracks) {
+    const track = mapTrack(raw)
+    if (track.id && !embedded.has(track.id)) embedded.set(track.id, track)
+  }
+  if (embedded.size) return { artist, tracks: [...embedded.values()] }
+  return { artist, tracks: await searchArtistTracks(artist.name) }
+}
+
+/**
+ * 风格详情：服务端接口是分页的（genre + items + total），老版本才会直接给 tracks，
+ * 这里逐页拉全，两种结构都兼容。
+ */
 export const getGenre = async(id: string | number): Promise<{ genre: BydSyncGenre, tracks: BydSyncTrack[] }> => {
-  const data = await api<{ genre?: any, tracks?: any[] }>(`/manage/api/music/genres/${id}/`)
-  const g = data.genre ?? {}
-  return { genre: { id: Number(g.id), name: g.name ?? '', count: g.count }, tracks: (data.tracks ?? []).map(mapTrack) }
+  const PAGE = 200
+  const MAX_PAGES = 50
+  const tracks: BydSyncTrack[] = []
+  const seen = new Set<number>()
+  let g: any = {}
+  let total = 0
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const data = await api<{ genre?: any, items?: any[], tracks?: any[], total?: number }>(`/manage/api/music/genres/${id}/?page=${page}&page_size=${PAGE}`)
+    if (page === 1) {
+      g = data.genre ?? {}
+      total = typeof data.total == 'number' ? data.total : 0
+    }
+    const raw = Array.isArray(data.items) ? data.items : (Array.isArray(data.tracks) ? data.tracks : [])
+    for (const item of raw) {
+      const track = mapTrack(item)
+      if (track.id && !seen.has(track.id)) {
+        seen.add(track.id)
+        tracks.push(track)
+      }
+    }
+    if (raw.length < PAGE || !Array.isArray(data.items) || page * PAGE >= total) break
+  }
+  return { genre: { id: Number(g.id), name: g.name ?? '', count: g.count, cover: g.cover }, tracks }
 }
 
 /** 播放地址仍走 Subsonic 的 stream 接口（带鉴权参数，支持 Range，无需 session） */

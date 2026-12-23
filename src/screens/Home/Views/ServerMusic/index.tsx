@@ -52,7 +52,7 @@ const TAB_LABEL: Record<TabId, keyof Message> = {
 type DetailState =
   | { kind: 'none' }
   | { kind: 'album', album: BydSyncAlbum, tracks: BydSyncTrack[] }
-  | { kind: 'artist', artist: BydSyncArtist, albums: BydSyncAlbum[] }
+  | { kind: 'artist', artist: BydSyncArtist, tracks: BydSyncTrack[] }
   | { kind: 'genre', genre: BydSyncGenre, tracks: BydSyncTrack[] }
 
 const formatDuration = (duration?: number) => {
@@ -177,7 +177,7 @@ export default memo(() => {
     setLoading(true)
     try {
       const res = await getArtist(artist.id)
-      setDetail({ kind: 'artist', artist: { ...artist, ...res.artist }, albums: res.albums })
+      setDetail({ kind: 'artist', artist: { ...artist, ...res.artist }, tracks: res.tracks })
     } catch (err) {
       logError(err)
       toast(t('server_music_load_failed'), 'long')
@@ -370,8 +370,12 @@ export default memo(() => {
             ? <View style={styles.detailHeader}>
               <View style={styles.itemContent}>
                 <Text size={16} color={theme['c-font']} numberOfLines={1}>{detail.artist.name}</Text>
-                <Text size={11} color={theme['c-350']} numberOfLines={1}>{t('server_music_album_count', { count: detail.albums.length })}</Text>
+                <Text size={11} color={theme['c-350']} numberOfLines={1}>{t('server_music_song_count', { count: detail.tracks.length })}</Text>
               </View>
+              <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { void playSongs(detail.tracks, 0) }}>
+                <Icon name="play" size={14} color={theme['c-primary']} />
+                <Text size={13} color={theme['c-primary']} style={styles.playAllText}>{t('server_music_play_all')}</Text>
+              </TouchableOpacity>
             </View>
             : detail.kind == 'genre'
               ? <View style={styles.detailHeader}>
@@ -408,18 +412,7 @@ export default memo(() => {
     if (!ready) return connecting && !errMsg ? <Loading style={styles.loading} /> : renderState()
     if (loading) return <Loading style={styles.loading} />
     if (detail.kind == 'album') return renderSongList(detail.tracks, detail.album)
-    if (detail.kind == 'genre') return renderSongList(detail.tracks)
-    if (detail.kind == 'artist') {
-      return (
-        <FlatList
-          data={detail.albums}
-          renderItem={renderAlbum}
-          keyExtractor={item => String(item.id)}
-          getItemLayout={(_, index) => ({ length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index })}
-          ListEmptyComponent={<Text size={13} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
-        />
-      )
-    }
+    if (detail.kind == 'genre' || detail.kind == 'artist') return renderSongList(detail.tracks)
     if (tab == 'song') return renderSongList(songs)
     if (tab == 'artist') {
       return (
