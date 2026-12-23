@@ -54,6 +54,26 @@ export interface BydSyncPage<T> {
   total: number
 }
 
+export interface BydSyncDjMood {
+  key: string
+  name: string
+}
+
+export interface BydSyncDjInfo {
+  total: number
+  ai: boolean
+  moods: BydSyncDjMood[]
+  limit: number
+}
+
+export interface BydSyncDjResult {
+  title: string
+  reason: string
+  source: string
+  total: number
+  items: BydSyncTrack[]
+}
+
 const trimHost = (host: string) => {
   let h = (host || '').trim()
   if (!h) return ''
@@ -109,6 +129,7 @@ let config: BydSyncConfig = { host: '', user: '', pass: '' }
 let loggedIn = false
 let loginTask: Promise<void> | null = null
 let configLoaded = false
+let csrfToken = ''
 
 type ConfigListener = () => void
 const configListeners = new Set<ConfigListener>()
@@ -144,6 +165,7 @@ export const loadConfig = async(): Promise<BydSyncConfig> => {
   ])
   config = { host: trimHost(host ?? ''), user: user ?? '', pass: pass ?? '' }
   loggedIn = false
+  csrfToken = ''
   configLoaded = true
   return config
 }
@@ -162,6 +184,7 @@ export const saveConfig = async(next: BydSyncConfig) => {
     saveData(PASS_KEY, config.pass),
   ])
   loggedIn = false
+  csrfToken = ''
   emitConfigChange()
 }
 
@@ -197,6 +220,7 @@ const doLogin = async() => {
   const contentType = probe.headers.get('content-type') ?? ''
   if (!contentType.includes('application/json')) throw new Error('LOGIN_FAILED')
   loggedIn = true
+  csrfToken = ''
 }
 
 export const login = async() => {
@@ -207,23 +231,74 @@ export const login = async() => {
   await loginTask
 }
 
-const api = async<T>(path: string, retry = true): Promise<T> => {
+/**
+ * 管理端接口的 POST 需要 Django CSRF。
+ * 登录后的管理页（/）会输出 window.MUSIC_CSRF，拿它作为 X-CSRFToken 即可；
+ * RN fetch 的 CookieManager 会自动带上对应的 csrftoken cookie。
+ */
+const refreshCsrfToken = async() => {
+  if (!config.host) throw new Error('NO_SERVER')
+  const res = await fetchWithTimeout(`${config.host}/`, {
+    headers: { Accept: 'text/html,application/xhtml+xml' },
+  }, 8000)
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const html = await res.text()
+  const matched = /window\.MUSIC_CSRF\s*=\s*"([^"]*)"/.exec(html) ??
+    /name="csrfmiddlewaretoken"\s+value="([^"]+)"/.exec(html)
+  if (!matched?.[1]) throw new Error('CSRF_TOKEN_INVALID')
+  csrfToken = matched[1]
+}
+
+interface ApiOptions {
+  method?: 'GET' | 'POST'
+  body?: unknown
+  retry?: boolean
+  timeout?: number
+}
+
+const api = async<T>(path: string, options: ApiOptions = {}): Promise<T> => {
+  const { method = 'GET', body, retry = true, timeout = REQUEST_TIMEOUT } = options
   if (!config.host) throw new Error('NO_SERVER')
   await login()
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  let requestBody: string | undefined
+  if (method == 'POST') {
+    try {
+      if (!csrfToken) await refreshCsrfToken()
+    } catch (err) {
+      // 拿不到 CSRF 时仍然尝试一次，让服务端返回更明确的结果
+      logError(err)
+    }
+    headers['Content-Type'] = 'application/json'
+    headers.Referer = `${config.host}/`
+    headers.Origin = config.host
+    if (csrfToken) headers['X-CSRFToken'] = csrfToken
+    requestBody = JSON.stringify(body ?? {})
+  }
   const res = await fetchWithTimeout(`${config.host}${path}`, {
-    headers: { Accept: 'application/json' },
-  })
+    method,
+    headers,
+    body: requestBody,
+  }, timeout)
   const contentType = res.headers.get('content-type') ?? ''
   if (res.status === 302 || res.status === 401 || res.status === 403 || contentType.includes('text/html')) {
     // session 失效：清掉标记重新登录一次
     loggedIn = false
+    csrfToken = ''
     if (retry) {
       await login()
-      return api<T>(path, false)
+      return api<T>(path, { ...options, retry: false })
     }
     throw new Error('NEED_LOGIN')
   }
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  if (!res.ok) {
+    let message = `HTTP ${res.status}`
+    try {
+      const data = await res.json() as { error?: string, detail?: string }
+      if (data.error || data.detail) message = String(data.error ?? data.detail)
+    } catch {}
+    throw new Error(message)
+  }
   return await res.json() as T
 }
 
@@ -375,6 +450,34 @@ export const getGenre = async(id: string | number): Promise<{ genre: BydSyncGenr
     if (raw.length < PAGE || !Array.isArray(data.items) || page * PAGE >= total) break
   }
   return { genre: { id: Number(g.id), name: g.name ?? '', count: g.count, cover: g.cover }, tracks }
+}
+
+/** AI 点歌服务概要（曲库数量、AI 是否启用、可选情绪） */
+export const getDjInfo = async(): Promise<BydSyncDjInfo> => {
+  const data = await api<{ total?: number, ai?: boolean, moods?: any[], limit?: number }>('/manage/api/music/dj/')
+  return {
+    total: data.total ?? 0,
+    ai: !!data.ai,
+    moods: (data.moods ?? []).map((m: any) => ({ key: String(m.key ?? ''), name: String(m.name ?? '') })).filter((m: { key: string }) => !!m.key),
+    limit: data.limit ?? 30,
+  }
+}
+
+/** 让服务端按情绪 / 自然语言从曲库里挑一份播放列表 */
+export const createDjQueue = async(text: string, mode: 'emotion' | 'chat'): Promise<BydSyncDjResult> => {
+  const data = await api<{ title?: string, reason?: string, source?: string, total?: number, items?: any[] }>('/manage/api/music/dj/', {
+    method: 'POST',
+    body: { text, mode },
+    timeout: 60000,
+  })
+  const items = (data.items ?? []).map(mapTrack)
+  return {
+    title: data.title ?? '',
+    reason: data.reason ?? '',
+    source: data.source ?? 'rules',
+    total: typeof data.total == 'number' ? data.total : items.length,
+    items,
+  }
 }
 
 /** 播放地址仍走 Subsonic 的 stream 接口（带鉴权参数，支持 Range，无需 session） */

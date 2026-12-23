@@ -35,12 +35,14 @@ import { Icon } from '@/components/common/Icon'
 import Loading from '@/components/common/Loading'
 import Button from '@/components/common/Button'
 import { useHmiLayout } from '@/utils/hmi'
+import DjPanel from './DjPanel'
 
 const PAGE_SIZE = 60
 
-type TabId = 'song' | 'album' | 'artist' | 'genre'
-const TABS: TabId[] = ['song', 'album', 'artist', 'genre']
+type TabId = 'dj' | 'song' | 'album' | 'artist' | 'genre'
+const TABS: TabId[] = ['dj', 'song', 'album', 'artist', 'genre']
 const TAB_LABEL: Record<TabId, keyof Message> = {
+  dj: 'server_music_tab_dj',
   song: 'server_music_tab_song',
   album: 'server_music_tab_album',
   artist: 'server_music_tab_artist',
@@ -82,6 +84,7 @@ export default memo(() => {
   const [detail, setDetail] = useState<DetailState>({ kind: 'none' })
   const [selected, setSelected] = useState<Record<number, BydSyncTrack>>({})
   const [caching, setCaching] = useState(false)
+  const [djKey, setDjKey] = useState(0)
   const pageRef = useRef(1)
   const tabRef = useRef<TabId>('song')
 
@@ -119,6 +122,10 @@ export default memo(() => {
 
   const loadList = useCallback(async(nextTab: TabId, page = 1, replace = true) => {
     if (!isConfigured()) return
+    if (nextTab == 'dj') {
+      setHasMore(false)
+      return
+    }
     if (replace) setLoading(true)
     else setLoadingMore(true)
     try {
@@ -239,8 +246,14 @@ export default memo(() => {
     setTab(nextTab)
     tabRef.current = nextTab
     setDetail({ kind: 'none' })
-    setHasMore(true)
     pageRef.current = 1
+    if (nextTab == 'dj') {
+      setLoading(false)
+      setLoadingMore(false)
+      setHasMore(false)
+      return
+    }
+    setHasMore(true)
     void loadList(nextTab, 1, true)
   }, [loadList])
 
@@ -362,7 +375,11 @@ export default memo(() => {
                 </TouchableOpacity>
               </>
               : <>
-                <TouchableOpacity style={styles.iconBtn} onPress={() => { setDetail({ kind: 'none' }); void loadList(tab, 1, true) }}>
+                <TouchableOpacity style={styles.iconBtn} onPress={() => {
+                  setDetail({ kind: 'none' })
+                  if (tab == 'dj') setDjKey(key => key + 1)
+                  else void loadList(tab, 1, true)
+                }}>
                   <Icon name="available_updates" rawSize={22} color={theme['c-font-label']} />
                 </TouchableOpacity>
               </>}
@@ -423,6 +440,7 @@ export default memo(() => {
 
   const renderBody = () => {
     if (!ready) return connecting && !errMsg ? <Loading style={styles.loading} /> : renderState()
+    if (tab == 'dj' && detail.kind == 'none') return <DjPanel key={djKey} onPlay={(list, index) => { void playSongs(list, index) }} />
     if (loading) return <Loading style={styles.loading} />
     if (detail.kind == 'album') return renderSongList(detail.tracks, detail.album)
     if (detail.kind == 'genre' || detail.kind == 'artist') return renderSongList(detail.tracks)
