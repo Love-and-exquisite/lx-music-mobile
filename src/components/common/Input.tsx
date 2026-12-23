@@ -47,6 +47,7 @@ export interface InputProps extends TextInputProps {
   onChangeText?: (value: string) => void
   onClearText?: () => void
   clearBtn?: boolean
+  clearBtnColor?: string
   size?: number
 }
 
@@ -58,7 +59,7 @@ export interface InputType {
   isFocused: () => boolean
 }
 
-export default forwardRef<InputType, InputProps>(({ onChangeText, onClearText, clearBtn, style, size = 14, ...props }, ref) => {
+export default forwardRef<InputType, InputProps>(({ onChangeText, onClearText, clearBtn, clearBtnColor, style, size = 14, ...props }, ref) => {
   const inputRef = useRef<TextInput>(null)
   const theme = useTheme()
   // const scaleClearBtn = useRef(new Animated.Value(0)).current
@@ -124,7 +125,7 @@ export default forwardRef<InputType, InputProps>(({ onChangeText, onClearText, c
         {clearBtn
           ? <View style={styles.clearBtnContent}>
               <TouchableOpacity style={styles.clearBtn} onPress={clearText}>
-                <Icon name="remove" color={theme['c-primary-dark-100-alpha-500']} size={11} />
+              <Icon name="remove" color={clearBtnColor ?? theme['c-primary-dark-100-alpha-500']} size={11} />
               </TouchableOpacity>
             </View>
           : null
@@ -134,4 +135,3 @@ export default forwardRef<InputType, InputProps>(({ onChangeText, onClearText, c
     </View>
   )
 })
-

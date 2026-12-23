@@ -25,6 +25,7 @@ import { Icon } from '@/components/common/Icon'
 import Loading from '@/components/common/Loading'
 import { isExtraTagSupported } from '@/utils/localTags'
 import { useHmiLayout } from '@/utils/hmi'
+import { getContrastTextColor } from '@/utils/color'
 
 /** 曲库页签：音乐（按歌名排序的平铺列表）+ 四个分组维度 */
 type LibraryTab = 'song' | GroupDimension
@@ -250,6 +251,7 @@ export default () => {
   const theme = useTheme()
   const t = useI18n()
   const hmi = useHmiLayout()
+  const primaryTextColor = getContrastTextColor(theme['c-primary'])
   const groupItemHeight = hmi.isWide ? 72 : 66
   const songItemHeight = hmi.isWide ? 64 : 58
   const musics = useLocalMusics()
@@ -386,13 +388,13 @@ export default () => {
             style={{
               ...styles.tab,
               minHeight: hmi.isWide ? 42 : 38,
-              backgroundColor: item === tab ? theme['c-primary-alpha-200'] : 'transparent',
+              backgroundColor: item === tab ? theme['c-primary'] : 'transparent',
             }}
             onPress={() => { setTab(item) }}
             accessibilityRole="button"
             accessibilityState={{ selected: item === tab }}
           >
-            <Text size={hmi.isWide ? 15 : 14} color={item === tab ? theme['c-primary-font'] : theme['c-font-label']} numberOfLines={1}>
+            <Text size={hmi.isWide ? 15 : 14} color={item === tab ? primaryTextColor : theme['c-font']} numberOfLines={1}>
               {t(TAB_LABEL_KEY[item])}
             </Text>
           </TouchableOpacity>
@@ -432,9 +434,9 @@ export default () => {
               <Text size={hmi.isWide ? 16 : 15} numberOfLines={1} style={styles.groupTitle}>
                 {t('local_music_group_song')} · {t('local_music_total', { total: sortedSongs.length })}
               </Text>
-              <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { playSongList(0) }}>
-                <Icon name="play-outline" rawSize={hmi.isWide ? 18 : 16} color={theme['c-primary-font']} />
-                <Text size={13} color={theme['c-primary-font']} style={styles.playAllText}>{t('local_music_play_all')}</Text>
+              <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary'] }} onPress={() => { playSongList(0) }}>
+                <Icon name="play-outline" rawSize={hmi.isWide ? 18 : 16} color={primaryTextColor} />
+                <Text size={13} color={primaryTextColor} style={styles.playAllText}>{t('local_music_play_all')}</Text>
               </TouchableOpacity>
             </View>
             <FlatList
@@ -467,9 +469,9 @@ export default () => {
                   <Text size={13} color={theme['c-primary-font']}>{t('local_music_back_to_groups')}</Text>
                 </TouchableOpacity>
                 <Text size={hmi.isWide ? 16 : 15} numberOfLines={1} style={styles.groupTitle}>{activeGroup.title}</Text>
-                <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { playGroup(activeGroup, 0) }}>
-                  <Icon name="play-outline" rawSize={hmi.isWide ? 18 : 16} color={theme['c-primary-font']} />
-                  <Text size={13} color={theme['c-primary-font']} style={styles.playAllText}>{t('local_music_play_all')}</Text>
+                <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary'] }} onPress={() => { playGroup(activeGroup, 0) }}>
+                  <Icon name="play-outline" rawSize={hmi.isWide ? 18 : 16} color={primaryTextColor} />
+                  <Text size={13} color={primaryTextColor} style={styles.playAllText}>{t('local_music_play_all')}</Text>
                 </TouchableOpacity>
               </View>
               <FlatList

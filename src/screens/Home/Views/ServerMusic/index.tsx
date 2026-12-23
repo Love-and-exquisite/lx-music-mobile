@@ -35,6 +35,7 @@ import { Icon } from '@/components/common/Icon'
 import Loading from '@/components/common/Loading'
 import Button from '@/components/common/Button'
 import { useHmiLayout } from '@/utils/hmi'
+import { getContrastTextColor } from '@/utils/color'
 import DjPanel from './DjPanel'
 
 const PAGE_SIZE = 60
@@ -65,6 +66,7 @@ export default memo(() => {
   const theme = useTheme()
   const t = useI18n()
   const hmi = useHmiLayout()
+  const primaryTextColor = getContrastTextColor(theme['c-primary'])
   const itemHeight = hmi.isWide ? 72 : 66
   const songItemHeight = hmi.isWide ? 64 : 58
   const coverSize = hmi.isWide ? 50 : 44
@@ -362,13 +364,13 @@ export default memo(() => {
                   style={{
                     ...styles.tab,
                     minHeight: hmi.isWide ? 42 : 38,
-                    backgroundColor: tab == id ? theme['c-primary-alpha-200'] : 'transparent',
+                    backgroundColor: tab == id ? theme['c-primary'] : 'transparent',
                   }}
                   onPress={() => { handleTabPress(id) }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: tab == id }}
                 >
-                  <Text size={hmi.isWide ? 15 : 14} color={tab == id ? theme['c-primary'] : theme['c-font-label']}>{t(TAB_LABEL[id])}</Text>
+                  <Text size={hmi.isWide ? 15 : 14} color={tab == id ? primaryTextColor : theme['c-font']}>{t(TAB_LABEL[id])}</Text>
                 </TouchableOpacity>
               ))}
             </View>}
@@ -400,9 +402,9 @@ export default memo(() => {
               <Text size={hmi.isWide ? 18 : 16} color={theme['c-font']} numberOfLines={1}>{detail.album.name}</Text>
               <Text size={12} color={theme['c-350']} numberOfLines={1}>{[detail.album.artist, detail.album.year].filter(Boolean).join(' · ')}</Text>
             </View>
-            <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { void playSongs(detail.tracks, 0, detail.album) }}>
-              <Icon name="play" rawSize={hmi.isWide ? 18 : 16} color={theme['c-primary']} />
-              <Text size={14} color={theme['c-primary']} style={styles.playAllText}>{t('server_music_play_all')}</Text>
+            <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary'] }} onPress={() => { void playSongs(detail.tracks, 0, detail.album) }}>
+              <Icon name="play" rawSize={hmi.isWide ? 18 : 16} color={primaryTextColor} />
+              <Text size={14} color={primaryTextColor} style={styles.playAllText}>{t('server_music_play_all')}</Text>
             </TouchableOpacity>
           </View>
           : detail.kind == 'artist'
@@ -411,9 +413,9 @@ export default memo(() => {
                 <Text size={hmi.isWide ? 18 : 16} color={theme['c-font']} numberOfLines={1}>{detail.artist.name}</Text>
                 <Text size={12} color={theme['c-350']} numberOfLines={1}>{t('server_music_song_count', { count: detail.tracks.length })}</Text>
               </View>
-              <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { void playSongs(detail.tracks, 0) }}>
-                <Icon name="play" rawSize={hmi.isWide ? 18 : 16} color={theme['c-primary']} />
-                <Text size={14} color={theme['c-primary']} style={styles.playAllText}>{t('server_music_play_all')}</Text>
+              <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary'] }} onPress={() => { void playSongs(detail.tracks, 0) }}>
+                <Icon name="play" rawSize={hmi.isWide ? 18 : 16} color={primaryTextColor} />
+                <Text size={14} color={primaryTextColor} style={styles.playAllText}>{t('server_music_play_all')}</Text>
               </TouchableOpacity>
             </View>
             : detail.kind == 'genre'
@@ -422,9 +424,9 @@ export default memo(() => {
                   <Text size={hmi.isWide ? 18 : 16} color={theme['c-font']} numberOfLines={1}>{detail.genre.name}</Text>
                   <Text size={12} color={theme['c-350']} numberOfLines={1}>{t('server_music_song_count', { count: detail.tracks.length })}</Text>
                 </View>
-                <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { void playSongs(detail.tracks, 0) }}>
-                  <Icon name="play" rawSize={hmi.isWide ? 18 : 16} color={theme['c-primary']} />
-                  <Text size={14} color={theme['c-primary']} style={styles.playAllText}>{t('server_music_play_all')}</Text>
+                <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary'] }} onPress={() => { void playSongs(detail.tracks, 0) }}>
+                  <Icon name="play" rawSize={hmi.isWide ? 18 : 16} color={primaryTextColor} />
+                  <Text size={14} color={primaryTextColor} style={styles.playAllText}>{t('server_music_play_all')}</Text>
                 </TouchableOpacity>
               </View>
               : null}
@@ -440,7 +442,7 @@ export default memo(() => {
         {hostConfigured && errMsg ? <Text size={12} color={theme['c-350']} style={styles.stateText}>{errMsg}</Text> : null}
         {hostConfigured
           ? <Button style={{ ...styles.retryBtn, backgroundColor: theme['c-primary'] }} onPress={() => { void applyConnection(false) }} disabled={connecting}>
-            <Text size={15} color={theme['c-primary-font']}>{connecting ? t('server_music_connecting') : t('server_music_retry')}</Text>
+            <Text size={15} color={primaryTextColor}>{connecting ? t('server_music_connecting') : t('server_music_retry')}</Text>
           </Button>
           : null}
       </View>
