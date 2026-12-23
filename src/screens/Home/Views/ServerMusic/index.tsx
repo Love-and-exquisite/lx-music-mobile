@@ -87,6 +87,7 @@ export default memo(() => {
   const [djKey, setDjKey] = useState(0)
   const pageRef = useRef(1)
   const tabRef = useRef<TabId>('song')
+  const loadingMoreRef = useRef(false)
 
   const selectedCount = Object.keys(selected).length
   const selectionMode = selectedCount > 0
@@ -127,7 +128,11 @@ export default memo(() => {
       return
     }
     if (replace) setLoading(true)
-    else setLoadingMore(true)
+    else {
+      if (loadingMoreRef.current) return
+      loadingMoreRef.current = true
+      setLoadingMore(true)
+    }
     try {
       if (nextTab == 'song') {
         const res = await getTracks(page, PAGE_SIZE)
@@ -152,6 +157,7 @@ export default memo(() => {
       toast(t('server_music_connect_failed'), 'long')
       setHasMore(false)
     } finally {
+      if (!replace) loadingMoreRef.current = false
       setLoading(false)
       setLoadingMore(false)
     }
@@ -258,9 +264,9 @@ export default memo(() => {
   }, [loadList])
 
   const handleLoadMore = useCallback(() => {
-    if (!hasMore || loadingMore || detail.kind != 'none') return
+    if (!hasMore || loading || loadingMore || loadingMoreRef.current || detail.kind != 'none') return
     void loadList(tab, pageRef.current + 1, false)
-  }, [detail.kind, hasMore, loadList, loadingMore, tab])
+  }, [detail.kind, hasMore, loadList, loading, loadingMore, tab])
 
   const renderCover = (cover: string | undefined | null, fallback: string, size = coverSize) => {
     const uri = buildCoverUrl(cover)
@@ -313,7 +319,7 @@ export default memo(() => {
     )
   }, [coverSize, hmi.isWide, itemHeight, openGenre, t, theme])
 
-  const renderSongList = (list: BydSyncTrack[], album?: BydSyncAlbum | null) => {
+  const renderSongList = (list: BydSyncTrack[], album?: BydSyncAlbum | null, paging?: { onEndReached: () => void }) => {
     return (
       <FlatList
         data={list}
@@ -332,6 +338,9 @@ export default memo(() => {
         )}
         keyExtractor={item => String(item.id)}
         getItemLayout={(_, index) => ({ length: songItemHeight, offset: songItemHeight * index, index })}
+        onEndReached={paging?.onEndReached}
+        onEndReachedThreshold={0.4}
+        ListFooterComponent={paging && loadingMore ? <Loading style={styles.footerLoading} /> : null}
         ListEmptyComponent={<Text size={14} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
       />
     )
@@ -444,7 +453,7 @@ export default memo(() => {
     if (loading) return <Loading style={styles.loading} />
     if (detail.kind == 'album') return renderSongList(detail.tracks, detail.album)
     if (detail.kind == 'genre' || detail.kind == 'artist') return renderSongList(detail.tracks)
-    if (tab == 'song') return renderSongList(songs)
+    if (tab == 'song') return renderSongList(songs, null, { onEndReached: handleLoadMore })
     if (tab == 'artist') {
       return (
         <FlatList

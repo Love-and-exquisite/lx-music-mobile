@@ -13,7 +13,7 @@ import { exitApp, setNavActiveId } from '@/core/common'
 import { BorderWidths } from '@/theme'
 import { useSettingValue } from '@/store/setting/hook'
 
-const NAV_WIDTH = 100
+const NAV_WIDTH = 120
 
 const styles = createStyle({
   container: {
@@ -29,13 +29,15 @@ const styles = createStyle({
   header: {
     paddingTop: 12,
     paddingBottom: 12,
+    paddingHorizontal: 4,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
   },
   headerText: {
     textAlign: 'center',
-    marginLeft: 10,
+    marginLeft: 8,
+    flexShrink: 0,
   },
   menus: {
     flex: 1,
@@ -73,8 +75,8 @@ const Header = () => {
   return (
     <View style={{ paddingTop: statusBarHeight }}>
       <View style={styles.header}>
-        <Icon name="logo" color={theme['c-primary-dark-100-alpha-300']} size={26} rawSize={26} />
-        <Text style={styles.headerText} size={17} color={theme['c-primary-dark-100-alpha-300']}>LX Music</Text>
+        <Icon name="logo" color={theme['c-primary-dark-100-alpha-300']} size={24} rawSize={24} />
+        <Text style={styles.headerText} size={15} color={theme['c-primary-dark-100-alpha-300']} numberOfLines={1}>LX Music</Text>
       </View>
     </View>
   )
@@ -154,4 +156,3 @@ export default memo(() => {
     </View>
   )
 })
-

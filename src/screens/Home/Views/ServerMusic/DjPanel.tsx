@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { FlatList, Image, TouchableOpacity, View } from 'react-native'
+import { FlatList, Image, Keyboard, TouchableOpacity, View } from 'react-native'
 
 import {
   buildCoverUrl,
@@ -81,6 +81,7 @@ export default memo(({ onPlay }: DjPanelProps) => {
       toast(t('server_music_dj_empty_text'), 'long')
       return
     }
+    if (mode == 'chat') Keyboard.dismiss()
     setSubmitting(true)
     setResultError('')
     try {
@@ -138,35 +139,41 @@ export default memo(({ onPlay }: DjPanelProps) => {
     <View style={styles.form}>
       {info
         ? (
-          <View style={styles.infoRow}>
-            <Text size={13} color={theme['c-350']} numberOfLines={1}>
-              {t('server_music_song_count', { count: info.total })}
-            </Text>
-            <View style={{ ...styles.badge, backgroundColor: theme['c-primary-alpha-200'] }}>
-              <Text size={12} color={theme['c-primary']} numberOfLines={1}>
+          <View style={{ ...styles.infoCard, backgroundColor: theme['c-primary-alpha-200'] }}>
+            <View style={styles.infoText}>
+              <Text size={hmi.isWide ? 15 : 14} color={theme['c-font']} numberOfLines={1}>
+                {t('server_music_song_count', { count: info.total })}
+              </Text>
+              <Text size={12} color={theme['c-350']} numberOfLines={1} style={styles.infoTip}>
                 {info.ai ? t('server_music_dj_ai_on') : t('server_music_dj_ai_off')}
+              </Text>
+            </View>
+            <View style={{ ...styles.badge, backgroundColor: info.ai ? theme['c-primary'] : theme['c-primary-alpha-200'] }}>
+              <Text size={12} color={info.ai ? theme['c-primary-font'] : theme['c-350']} numberOfLines={1}>
+                AI
               </Text>
             </View>
           </View>
         )
         : null}
 
-      <View style={styles.modeRow}>
-        {(['emotion', 'chat'] as const).map(item => {
+      <View style={{ ...styles.modeRow, backgroundColor: theme['c-primary-alpha-200'] }}>
+        {(['emotion', 'chat'] as const).map((item, index) => {
           const active = mode == item
           return (
             <TouchableOpacity
               key={item}
               style={{
                 ...styles.modeBtn,
-                minHeight: hmi.isWide ? 44 : 40,
-                backgroundColor: active ? theme['c-primary'] : theme['c-primary-alpha-200'],
+                minHeight: hmi.isWide ? 48 : 44,
+                marginRight: index == 0 ? 6 : 0,
+                backgroundColor: active ? theme['c-primary'] : 'transparent',
               }}
               onPress={() => { setMode(item) }}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
             >
-              <Text size={hmi.isWide ? 15 : 14} color={active ? theme['c-primary-font'] : theme['c-primary']}>
+              <Text size={hmi.isWide ? 15 : 14} color={active ? theme['c-primary-font'] : theme['c-font-label']}>
                 {t(item == 'emotion' ? 'server_music_dj_mode_emotion' : 'server_music_dj_mode_chat')}
               </Text>
             </TouchableOpacity>
@@ -184,14 +191,16 @@ export default memo(({ onPlay }: DjPanelProps) => {
                   key={mood.key}
                   style={{
                     ...styles.moodChip,
-                    minHeight: hmi.isWide ? 48 : 42,
+                    flexBasis: hmi.isWide ? '22%' : '30%',
+                    minHeight: hmi.isWide ? 52 : 46,
                     backgroundColor: active ? theme['c-primary'] : theme['c-primary-alpha-200'],
+                    borderColor: active ? theme['c-primary'] : theme['c-border-background'],
                   }}
                   onPress={() => { setMoodKey(active ? '' : mood.key) }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                 >
-                  <Text size={hmi.isWide ? 15 : 14} color={active ? theme['c-primary-font'] : theme['c-font']}>
+                  <Text size={hmi.isWide ? 15 : 14} color={active ? theme['c-primary-font'] : theme['c-font']} numberOfLines={1}>
                     {mood.name}
                   </Text>
                 </TouchableOpacity>
@@ -205,20 +214,27 @@ export default memo(({ onPlay }: DjPanelProps) => {
               value={text}
               onChangeText={setText}
               placeholder={t('server_music_dj_placeholder_chat')}
+              placeholderTextColor={theme['c-350']}
               maxLength={MAX_TEXT}
-              returnKeyType="done"
+              clearBtn={!!text}
+              returnKeyType="send"
               onSubmitEditing={() => { void handleSubmit() }}
-              style={{ height: hmi.isWide ? 46 : 42, fontSize: hmi.isWide ? 16 : 15, paddingHorizontal: 12 }}
+              style={{ height: hmi.isWide ? 50 : 46, fontSize: hmi.isWide ? 16 : 15, paddingHorizontal: 10 }}
             />
           </View>
         )}
 
       <Button
-        style={{ ...styles.submitBtn, minHeight: touchMin, backgroundColor: submitting ? theme['c-primary-alpha-200'] : theme['c-primary'] }}
+        style={{
+          ...styles.submitBtn,
+          minHeight: touchMin,
+          backgroundColor: submitting ? theme['c-primary-alpha-200'] : theme['c-primary'],
+        }}
         onPress={() => { void handleSubmit() }}
         disabled={submitting}
+        accessibilityRole="button"
       >
-        <Text size={hmi.isWide ? 16 : 15} color={theme['c-primary-font']}>
+        <Text size={hmi.isWide ? 17 : 16} color={submitting ? theme['c-font-label'] : theme['c-primary-font']}>
           {submitting ? t('server_music_dj_submitting') : t('server_music_dj_submit')}
         </Text>
       </Button>
@@ -229,7 +245,7 @@ export default memo(({ onPlay }: DjPanelProps) => {
 
       {result && result.items.length
         ? (
-          <View style={styles.resultHead}>
+          <View style={{ ...styles.resultHead, borderTopColor: theme['c-border-background'] }}>
             <View style={styles.resultTitleRow}>
               <View style={styles.resultTitleBox}>
                 <Text size={hmi.isWide ? 18 : 16} color={theme['c-font']} numberOfLines={1}>{result.title || t('server_music_dj_result_title')}</Text>
@@ -244,7 +260,7 @@ export default memo(({ onPlay }: DjPanelProps) => {
             <View style={styles.resultActions}>
               <Text size={12} color={theme['c-350']} style={styles.resultCount}>{t('server_music_song_count', { count: result.items.length })}</Text>
               <TouchableOpacity
-                style={{ ...styles.playAllBtn, minHeight: hmi.isWide ? 42 : 38, backgroundColor: theme['c-primary-alpha-200'] }}
+                style={{ ...styles.playAllBtn, minHeight: hmi.isWide ? 48 : 42, backgroundColor: theme['c-primary-alpha-200'] }}
                 onPress={() => { onPlay(result.items, 0) }}
               >
                 <Icon name="play" rawSize={hmi.isWide ? 18 : 16} color={theme['c-primary']} />
@@ -275,17 +291,19 @@ export default memo(({ onPlay }: DjPanelProps) => {
 const styles = createStyle({
   list: { flex: 1 },
   loading: { marginTop: 40 },
-  form: { paddingHorizontal: 14, paddingTop: 6, paddingBottom: 8 },
-  infoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  form: { paddingHorizontal: 14, paddingTop: 8, paddingBottom: 10 },
+  infoCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, marginBottom: 12 },
+  infoText: { flex: 1, marginRight: 8 },
+  infoTip: { marginTop: 2 },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, marginLeft: 8 },
-  modeRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  modeBtn: { paddingHorizontal: 18, paddingVertical: 8, borderRadius: 20, marginRight: 10, justifyContent: 'center' },
-  moods: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 4 },
-  moodChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, marginRight: 10, marginBottom: 10, justifyContent: 'center' },
-  inputBox: { borderRadius: 10, borderWidth: 1, paddingHorizontal: 4, marginBottom: 10 },
-  submitBtn: { paddingHorizontal: 24, paddingVertical: 10, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  modeRow: { flexDirection: 'row', alignItems: 'center', padding: 4, borderRadius: 14, marginBottom: 12 },
+  modeBtn: { flex: 1, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  moods: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, marginBottom: 4 },
+  moodChip: { flexGrow: 1, paddingHorizontal: 8, paddingVertical: 8, borderRadius: 12, borderWidth: 1, marginHorizontal: 4, marginBottom: 8, justifyContent: 'center', alignItems: 'center' },
+  inputBox: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 6, marginBottom: 10 },
+  submitBtn: { paddingHorizontal: 24, paddingVertical: 10, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   errorText: { marginTop: 8 },
-  resultHead: { marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(128,128,128,0.2)' },
+  resultHead: { marginTop: 14, paddingTop: 12, borderTopWidth: 1 },
   resultTitleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   resultTitleBox: { flex: 1 },
   reason: { marginTop: 4, lineHeight: 18 },
