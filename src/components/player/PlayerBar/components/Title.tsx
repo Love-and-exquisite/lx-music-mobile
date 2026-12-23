@@ -9,6 +9,7 @@ import playerState from '@/store/player/state'
 import Text from '@/components/common/Text'
 import { LIST_IDS } from '@/config/constant'
 import { createStyle, formatMusicName } from '@/utils/tools'
+import { useHmiLayout } from '@/utils/hmi'
 
 
 export default ({ isHome }: { isHome: boolean }) => {
@@ -16,6 +17,7 @@ export default ({ isHome }: { isHome: boolean }) => {
   const musicInfo = usePlayerMusicInfo()
   const downloadFileName = useSettingValue('download.fileName')
   const theme = useTheme()
+  const hmi = useHmiLayout()
 
   const handlePress = () => {
     // console.log('')
@@ -40,37 +42,15 @@ export default ({ isHome }: { isHome: boolean }) => {
   // console.log(playMusicInfo)
   return (
     <TouchableOpacity style={styles.container} onLongPress={handleLongPress} onPress={handlePress} activeOpacity={0.7} >
-      <Text color={theme['c-font-label']} numberOfLines={1}>{title}</Text>
+      <Text color={theme['c-font-label']} size={hmi.isWide ? 17 : 15} numberOfLines={1}>{title}</Text>
     </TouchableOpacity>
   )
 }
-// const Singer = () => {
-//   const playMusicInfo = useGetter('player', 'playMusicInfo')
-//   return (
-//     <View style={{ flexGrow: 0, flexShrink: 0 }}>
-//       <Text style={{ width: '100%', color: AppColors.normal }} numberOfLines={1}>
-//         {playMusicInfo ? playMusicInfo.musicInfo.singer : ''}
-//       </Text>
-//     </View>
-//   )
-// }
-// const MusicName = () => {
-//   const playMusicInfo = useGetter('player', 'playMusicInfo')
-//   return (
-//     <View style={{ flexGrow: 0, flexShrink: 1 }}>
-//       <Text style={{ width: '100%', color: AppColors.normal }} numberOfLines={1}>
-//         {playMusicInfo ? playMusicInfo.musicInfo.name : '^-^'}
-//       </Text>
-//     </View>
-//   )
-// }
 
 const styles = createStyle({
   container: {
     width: '100%',
     paddingHorizontal: 2,
-    // paddingBottom: 4,
-    // height: '50%',
-    // backgroundColor: 'rgba(0, 0, 0, .1)',
+    paddingVertical: 1,
   },
 })

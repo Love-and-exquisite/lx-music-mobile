@@ -3,6 +3,7 @@ import { View } from 'react-native'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import Text from '@/components/common/Text'
+import { useHmiLayout } from '@/utils/hmi'
 
 
 interface Props {
@@ -12,10 +13,11 @@ interface Props {
 
 export default ({ title, children }: Props) => {
   const theme = useTheme()
+  const hmi = useHmiLayout()
 
   return (
     <View style={styles.container}>
-      <Text style={{ ...styles.title, borderLeftColor: theme['c-primary'] }} size={16} >{title}</Text>
+      <Text style={{ ...styles.title, borderLeftColor: theme['c-primary'] }} size={hmi.isWide ? 18 : 16} >{title}</Text>
       <View>
         {children}
       </View>

@@ -7,6 +7,7 @@ import { scaleSizeH, scaleSizeW } from '@/utils/pixelRatio'
 import { useTheme } from '@/store/theme/hook'
 import Text from '../Text'
 import { Icon } from '../Icon'
+import { useHmiLayout } from '@/utils/hmi'
 
 export interface CheckBoxProps {
   check: boolean
@@ -25,6 +26,7 @@ export interface CheckBoxProps {
 
 export default ({ check, label, children, onChange, helpTitle, helpDesc, disabled = false, need = false, marginRight = 0, marginBottom = 0, size = 1 }: CheckBoxProps) => {
   const theme = useTheme()
+  const hmi = useHmiLayout()
   const [isDisabled, setDisabled] = useState(false)
   const tintColors = {
     true: theme['c-primary'],
@@ -61,14 +63,14 @@ export default ({ check, label, children, onChange, helpTitle, helpDesc, disable
       })
     }
     return (helpTitle ?? helpDesc) ? (
-      <TouchableOpacity style={styles.helpBtn} onPress={handleShowHelp}>
-        <Icon size={15 * size} name="help" />
+      <TouchableOpacity style={{ ...styles.helpBtn, minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' }} onPress={handleShowHelp}>
+        <Icon rawSize={Math.round((hmi.isWide ? 20 : 18) * size)} name="help" />
       </TouchableOpacity>
     ) : null
-  }, [helpTitle, helpDesc, size])
+  }, [helpTitle, helpDesc, size, hmi.isWide])
 
 
-  const contentStyle = { ...styles.content, marginBottom: scaleSizeH(marginBottom) }
+  const contentStyle = { ...styles.content, minHeight: hmi.isWide ? 52 : 44, paddingVertical: 4, marginBottom: scaleSizeH(marginBottom) }
   const labelStyle = { ...styles.label, marginRight: scaleSizeW(marginRight) }
 
   return (
@@ -76,15 +78,15 @@ export default ({ check, label, children, onChange, helpTitle, helpDesc, disable
       ? (
           <View style={contentStyle}>
             <CheckBox status={check ? 'checked' : 'unchecked'} disabled={true} tintColors={disabledTintColors} size={size} />
-            <View style={labelStyle}>{label ? <Text style={styles.name} color={theme['c-500']} size={15 * size}>{label}</Text> : children}</View>
+            <View style={{ ...labelStyle, justifyContent: 'center' }}>{label ? <Text style={styles.name} color={theme['c-500']} size={(hmi.isWide ? 16 : 15) * size}>{label}</Text> : children}</View>
             {helpComponent}
           </View>
         )
       : (
           <View style={contentStyle}>
             <CheckBox status={check ? 'checked' : 'unchecked'} disabled={isDisabled} onPress={handleLabelPress} tintColors={tintColors} size={size} />
-            <TouchableOpacity style={labelStyle} activeOpacity={0.3} onPress={handleLabelPress}>
-              {label ? <Text style={styles.name} size={15 * size}>{label}</Text> : children}
+            <TouchableOpacity style={{ ...labelStyle, justifyContent: 'center' }} activeOpacity={0.3} onPress={handleLabelPress}>
+              {label ? <Text style={styles.name} size={(hmi.isWide ? 16 : 15) * size}>{label}</Text> : children}
             </TouchableOpacity>
             {helpComponent}
           </View>
@@ -122,4 +124,3 @@ const styles = createStyle({
     paddingVertical: 3,
   },
 })
-

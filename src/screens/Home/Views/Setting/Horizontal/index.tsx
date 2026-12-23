@@ -5,6 +5,7 @@ import Main, { type MainType } from '../Main'
 import { createStyle } from '@/utils/tools'
 import { BorderWidths } from '@/theme'
 import { useTheme } from '@/store/theme/hook'
+import { useHmiLayout } from '@/utils/hmi'
 
 const styles = createStyle({
   container: {
@@ -29,6 +30,7 @@ const styles = createStyle({
 export default () => {
   const theme = useTheme()
   const mainRef = useRef<MainType>(null)
+  const hmi = useHmiLayout()
 
   return (
     <View style={{ ...styles.container, borderTopColor: theme['c-border-background'] }}>
@@ -36,7 +38,7 @@ export default () => {
         <NavList onChangeId={(id) => mainRef.current?.setActiveId(id)} />
       </View>
       <ScrollView keyboardShouldPersistTaps={'always'}>
-        <View style={styles.main}>
+        <View style={{ ...styles.main, padding: hmi.isWide ? 24 : 15 }}>
           <Main ref={mainRef} />
         </View>
       </ScrollView>

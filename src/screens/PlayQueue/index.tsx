@@ -8,33 +8,33 @@ import { usePlayMusicInfo } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { createStyle } from '@/utils/tools'
-import { scaleSizeH } from '@/utils/pixelRatio'
 import Text from '@/components/common/Text'
 import { Icon } from '@/components/common/Icon'
 import StatusBar from '@/components/common/StatusBar'
+import { useHmiLayout } from '@/utils/hmi'
 
-const ITEM_HEIGHT = scaleSizeH(52)
-
-const QueueItem = memo(({ musicInfo, index, isCurrent, onPress }: {
+const QueueItem = memo(({ musicInfo, index, isCurrent, onPress, itemHeight, isWide }: {
   musicInfo: LX.Music.MusicInfo
   index: number
   isCurrent: boolean
   onPress: (index: number) => void
+  itemHeight: number
+  isWide: boolean
 }) => {
   const theme = useTheme()
   const singer = 'singer' in musicInfo ? musicInfo.singer : ''
   return (
     <TouchableOpacity
-      style={{ ...styles.item, backgroundColor: isCurrent ? theme['c-primary-background-hover'] : 'transparent' }}
+      style={{ ...styles.item, height: itemHeight, backgroundColor: isCurrent ? theme['c-primary-background-hover'] : 'transparent' }}
       onPress={() => { onPress(index) }}
       activeOpacity={0.7}
     >
-      <Text size={11} color={isCurrent ? theme['c-primary'] : theme['c-350']} style={styles.index}>{index + 1}</Text>
+      <Text size={12} color={isCurrent ? theme['c-primary'] : theme['c-350']} style={[styles.index, { width: isWide ? 48 : 40 }]}>{index + 1}</Text>
       <View style={styles.info}>
-        <Text size={13} color={isCurrent ? theme['c-primary'] : theme['c-font']} numberOfLines={1}>{musicInfo.name}</Text>
-        <Text size={11} color={theme['c-font-label']} numberOfLines={1} style={styles.singer}>{singer}</Text>
+        <Text size={isWide ? 16 : 15} color={isCurrent ? theme['c-primary'] : theme['c-font']} numberOfLines={1}>{musicInfo.name}</Text>
+        <Text size={isWide ? 12 : 12} color={theme['c-font-label']} numberOfLines={1} style={styles.singer}>{singer}</Text>
       </View>
-      {isCurrent ? <Icon name="play-outline" size={12} color={theme['c-primary']} /> : null}
+      {isCurrent ? <Icon name="play-outline" rawSize={isWide ? 18 : 16} color={theme['c-primary']} /> : null}
     </TouchableOpacity>
   )
 })
@@ -44,6 +44,9 @@ export default memo(({ componentId }: { componentId: string }) => {
   const t = useI18n()
   const playMusicInfo = usePlayMusicInfo()
   const listRef = useRef<FlatList<LX.Music.MusicInfo>>(null)
+  const hmi = useHmiLayout()
+  const itemHeight = hmi.isWide ? 64 : 56
+  const headerHeight = hmi.isWide ? 56 : 48
 
   const listId = playMusicInfo?.listId ?? null
   const currentId = playMusicInfo?.musicInfo?.id
@@ -72,18 +75,18 @@ export default memo(({ componentId }: { componentId: string }) => {
   }
 
   const renderItem: ListRenderItem<LX.Music.MusicInfo> = ({ item, index }) => (
-    <QueueItem musicInfo={item} index={index} isCurrent={item.id == currentId} onPress={handlePlay} />
+    <QueueItem musicInfo={item} index={index} isCurrent={item.id == currentId} onPress={handlePlay} itemHeight={itemHeight} isWide={hmi.isWide} />
   )
 
   return (
     <View style={styles.container}>
       <StatusBar />
-      <View style={{ ...styles.header, borderBottomColor: theme['c-border-background'] }}>
-        <TouchableOpacity style={styles.back} onPress={back} activeOpacity={0.6}>
-          <Icon name="chevron-left" size={18} color={theme['c-font-label']} />
+      <View style={{ ...styles.header, height: headerHeight, borderBottomColor: theme['c-border-background'] }}>
+        <TouchableOpacity style={{ ...styles.back, width: headerHeight }} onPress={back} activeOpacity={0.6}>
+          <Icon name="chevron-left" rawSize={hmi.isWide ? 24 : 22} color={theme['c-font-label']} />
         </TouchableOpacity>
-        <Text size={14} numberOfLines={1} style={styles.title}>{t('play_queue_title')}</Text>
-        <Text size={11} color={theme['c-350']}>{musics.length}</Text>
+        <Text size={hmi.isWide ? 18 : 16} numberOfLines={1} style={styles.title}>{t('play_queue_title')}</Text>
+        <Text size={12} color={theme['c-350']}>{musics.length}</Text>
       </View>
       {musics.length
         ? (
@@ -92,7 +95,7 @@ export default memo(({ componentId }: { componentId: string }) => {
             data={musics}
             renderItem={renderItem}
             keyExtractor={item => item.id}
-            getItemLayout={(_, index) => ({ length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index })}
+            getItemLayout={(_, index) => ({ length: itemHeight, offset: itemHeight * index, index })}
             initialScrollIndex={currentIndex > 3 ? currentIndex : undefined}
             onScrollToIndexFailed={({ index }) => {
               setTimeout(() => { listRef.current?.scrollToIndex({ index, animated: false }) }, 200)
@@ -116,12 +119,12 @@ const styles = createStyle({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: scaleSizeH(44),
+    height: 48,
     paddingRight: 12,
     borderBottomWidth: 1,
   },
   back: {
-    width: scaleSizeH(44),
+    width: 48,
     height: '100%',
     justifyContent: 'center',
     alignItems: 'center',
@@ -135,11 +138,11 @@ const styles = createStyle({
   item: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: ITEM_HEIGHT,
+    height: 56,
     paddingRight: 12,
   },
   index: {
-    width: scaleSizeH(40),
+    width: 40,
     textAlign: 'center',
   },
   info: {

@@ -8,6 +8,7 @@ import { createStyle } from '@/utils/tools'
 import Text from '@/components/common/Text'
 import { useI18n } from '@/lang'
 import { type SettingScreenIds } from '../Main'
+import { useHmiLayout } from '@/utils/hmi'
 
 export interface HeaderProps {
   onShowNavBar: () => void
@@ -20,6 +21,7 @@ export default forwardRef<HeaderType, HeaderProps>(({ onShowNavBar }, ref) => {
   const [activeId, setActiveId] = useState(global.lx.settingActiveId)
   const theme = useTheme()
   const t = useI18n()
+  const hmi = useHmiLayout()
 
   useImperativeHandle(ref, () => ({
     setActiveId(id) {
@@ -28,9 +30,9 @@ export default forwardRef<HeaderType, HeaderProps>(({ onShowNavBar }, ref) => {
   }))
 
   return (
-    <TouchableOpacity onPress={onShowNavBar} style={{ ...styles.currentList, borderBottomColor: theme['c-border-background'] }}>
-      <Icon style={styles.currentListIcon} color={theme['c-button-font']} name="chevron-right" size={12} />
-      <Text numberOfLines={1} size={16} style={styles.currentListText} color={theme['c-button-font']}>{t(`setting_${activeId}`)}</Text>
+    <TouchableOpacity onPress={onShowNavBar} style={{ ...styles.currentList, height: hmi.minTouch, borderBottomColor: theme['c-border-background'] }}>
+      <Icon style={styles.currentListIcon} color={theme['c-button-font']} name="chevron-right" rawSize={20} />
+      <Text numberOfLines={1} size={17} style={styles.currentListText} color={theme['c-button-font']}>{t(`setting_${activeId}`)}</Text>
     </TouchableOpacity>
   )
 })

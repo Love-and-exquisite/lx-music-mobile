@@ -7,12 +7,14 @@ import Text from '@/components/common/Text'
 import { SETTING_SCREENS, type SettingScreenIds } from '../Main'
 import { useI18n } from '@/lang'
 import { BorderRadius, BorderWidths } from '@/theme'
+import { useHmiLayout } from '@/utils/hmi'
 
 
-const ListItem = memo(({ id, activeId, onPress }: {
+const ListItem = memo(({ id, activeId, onPress, itemHeight }: {
   onPress: (item: SettingScreenIds) => void
   activeId: string
   id: SettingScreenIds
+  itemHeight: number
 }) => {
   const theme = useTheme()
   const t = useI18n()
@@ -24,14 +26,15 @@ const ListItem = memo(({ id, activeId, onPress }: {
   }
 
   return (
-    <View style={{ ...styles.listItem, backgroundColor: active ? theme['c-primary-background-active'] : 'transparent' }}>
+    <View style={{ ...styles.listItem, height: itemHeight, backgroundColor: active ? theme['c-primary-background-active'] : 'transparent' }}>
       <TouchableOpacity style={styles.listName} onPress={handlePress}>
-        <Text numberOfLines={1} color={active ? theme['c-primary-font'] : theme['c-font']}>{t(`setting_${id}`)}</Text>
+        <Text numberOfLines={1} size={15} color={active ? theme['c-primary-font'] : theme['c-font']}>{t(`setting_${id}`)}</Text>
       </TouchableOpacity>
     </View>
   )
 }, (prevProps, nextProps) => {
   return !!(prevProps.id === nextProps.id &&
+    prevProps.itemHeight === nextProps.itemHeight &&
     prevProps.activeId != nextProps.id &&
     nextProps.activeId != nextProps.id
   )
@@ -43,6 +46,8 @@ export default ({ onChangeId }: {
 }) => {
   const [activeId, setActiveId] = useState(global.lx.settingActiveId)
   const theme = useTheme()
+  const hmi = useHmiLayout()
+  const itemHeight = hmi.isWide ? 50 : 44
 
   const handleChangeId = useCallback((id: SettingScreenIds) => {
     onChangeId(id)
@@ -52,9 +57,9 @@ export default ({ onChangeId }: {
   }, [])
 
   return (
-    <ScrollView horizontal style={{ ...styles.container, borderBottomColor: theme['c-border-background'] }} contentContainerStyle={styles.contentContainer} keyboardShouldPersistTaps={'always'}>
+    <ScrollView horizontal style={{ ...styles.container, height: itemHeight + 10, borderBottomColor: theme['c-border-background'] }} contentContainerStyle={styles.contentContainer} keyboardShouldPersistTaps={'always'}>
       {
-        SETTING_SCREENS.map(id => <ListItem key={id} id={id} activeId={activeId} onPress={handleChangeId} />)
+        SETTING_SCREENS.map(id => <ListItem key={id} id={id} activeId={activeId} onPress={handleChangeId} itemHeight={itemHeight} />)
       }
     </ScrollView>
   )

@@ -2,7 +2,7 @@ import { memo, useRef } from 'react'
 
 import { View, StyleSheet } from 'react-native'
 
-import { pop } from '@/navigation'
+import { pop, pushPlayQueueScreen } from '@/navigation'
 import StatusBar from '@/components/common/StatusBar'
 import { useTheme } from '@/store/theme/hook'
 import { usePlayerMusicInfo } from '@/store/player/hook'
@@ -15,7 +15,7 @@ import { useStatusbarHeight } from '@/store/common/hook'
 import Btn from './Btn'
 import TimeoutExitBtn from './TimeoutExitBtn'
 
-export const HEADER_HEIGHT = scaleSizeH(_HEADER_HEIGHT)
+export const HEADER_HEIGHT = Math.max(scaleSizeH(_HEADER_HEIGHT), 48)
 
 
 const Title = () => {
@@ -25,7 +25,7 @@ const Title = () => {
 
   return (
     <View style={styles.titleContent}>
-      <Text numberOfLines={1} style={styles.title}>{musicInfo.name}</Text>
+      <Text numberOfLines={1} style={styles.title} size={16}>{musicInfo.name}</Text>
       <Text numberOfLines={1} style={styles.title} size={12} color={theme['c-font-label']}>{musicInfo.singer}</Text>
     </View>
   )
@@ -41,6 +41,9 @@ export default memo(() => {
   const showSetting = () => {
     popupRef.current?.show()
   }
+  const openQueue = () => {
+    if (commonState.componentIds.playDetail) pushPlayQueueScreen(commonState.componentIds.playDetail)
+  }
 
   return (
     <View style={{ height: HEADER_HEIGHT + statusBarHeight, paddingTop: statusBarHeight }} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_header}>
@@ -48,6 +51,7 @@ export default memo(() => {
       <View style={styles.container}>
         <Btn icon="chevron-left" onPress={back} />
         <Title />
+        <Btn icon="list-order" onPress={openQueue} />
         <TimeoutExitBtn />
         <Btn icon="slider" onPress={showSetting} />
       </View>

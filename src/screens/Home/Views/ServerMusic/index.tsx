@@ -30,14 +30,12 @@ import { LIST_IDS } from '@/config/constant'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n, type Message } from '@/lang'
 import { createStyle, toast } from '@/utils/tools'
-import { scaleSizeH } from '@/utils/pixelRatio'
 import Text from '@/components/common/Text'
 import { Icon } from '@/components/common/Icon'
 import Loading from '@/components/common/Loading'
 import Button from '@/components/common/Button'
+import { useHmiLayout } from '@/utils/hmi'
 
-const ITEM_HEIGHT = scaleSizeH(66)
-const SONG_ITEM_HEIGHT = scaleSizeH(56)
 const PAGE_SIZE = 60
 
 type TabId = 'song' | 'album' | 'artist' | 'genre'
@@ -64,6 +62,10 @@ const formatDuration = (duration?: number) => {
 export default memo(() => {
   const theme = useTheme()
   const t = useI18n()
+  const hmi = useHmiLayout()
+  const itemHeight = hmi.isWide ? 72 : 66
+  const songItemHeight = hmi.isWide ? 64 : 58
+  const coverSize = hmi.isWide ? 50 : 44
 
   const [ready, setReady] = useState(false)
   const [connecting, setConnecting] = useState(false)
@@ -247,12 +249,12 @@ export default memo(() => {
     void loadList(tab, pageRef.current + 1, false)
   }, [detail.kind, hasMore, loadList, loadingMore, tab])
 
-  const renderCover = (cover: string | undefined | null, fallback: string) => {
+  const renderCover = (cover: string | undefined | null, fallback: string, size = coverSize) => {
     const uri = buildCoverUrl(cover)
-    if (uri) return <Image source={{ uri }} style={styles.cover} />
+    if (uri) return <Image source={{ uri }} style={{ ...styles.cover, width: size, height: size }} />
     return (
-      <View style={{ ...styles.cover, backgroundColor: theme['c-primary-alpha-200'], alignItems: 'center', justifyContent: 'center' }}>
-        <Text size={16} color={theme['c-350']}>{(fallback || '?').slice(0, 1)}</Text>
+      <View style={{ ...styles.cover, width: size, height: size, backgroundColor: theme['c-primary-alpha-200'], alignItems: 'center', justifyContent: 'center' }}>
+        <Text size={Math.round(size * 0.36)} color={theme['c-350']}>{(fallback || '?').slice(0, 1)}</Text>
       </View>
     )
   }
@@ -260,43 +262,43 @@ export default memo(() => {
   const renderAlbum: ListRenderItem<BydSyncAlbum> = useCallback(({ item }) => {
     const desc = [item.artist, item.songCount ? t('server_music_song_count', { count: item.songCount }) : ''].filter(Boolean).join(' · ')
     return (
-      <TouchableOpacity style={styles.item} onPress={() => { void openAlbum(item) }}>
+      <TouchableOpacity style={{ ...styles.item, height: itemHeight }} onPress={() => { void openAlbum(item) }}>
         {renderCover(item.cover, item.name)}
         <View style={styles.itemContent}>
-          <Text size={14} color={theme['c-font']} numberOfLines={1}>{item.name}</Text>
-          <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{desc}</Text>
+          <Text size={hmi.isWide ? 17 : 15} color={theme['c-font']} numberOfLines={1}>{item.name}</Text>
+          <Text size={12} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{desc}</Text>
         </View>
-        <Icon name="chevron-right" size={14} color={theme['c-350']} />
+        <Icon name="chevron-right" rawSize={hmi.isWide ? 20 : 18} color={theme['c-350']} />
       </TouchableOpacity>
     )
-  }, [openAlbum, t, theme])
+  }, [coverSize, hmi.isWide, itemHeight, openAlbum, t, theme])
 
   const renderArtist: ListRenderItem<BydSyncArtist> = useCallback(({ item }) => {
     const desc = [item.albumCount ? t('server_music_album_count', { count: item.albumCount }) : '', item.songCount ? t('server_music_song_count', { count: item.songCount }) : ''].filter(Boolean).join(' · ')
     return (
-      <TouchableOpacity style={styles.item} onPress={() => { void openArtist(item) }}>
+      <TouchableOpacity style={{ ...styles.item, height: itemHeight }} onPress={() => { void openArtist(item) }}>
         {renderCover(item.cover, item.name)}
         <View style={styles.itemContent}>
-          <Text size={14} color={theme['c-font']} numberOfLines={1}>{item.name}</Text>
-          <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{desc}</Text>
+          <Text size={hmi.isWide ? 17 : 15} color={theme['c-font']} numberOfLines={1}>{item.name}</Text>
+          <Text size={12} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{desc}</Text>
         </View>
-        <Icon name="chevron-right" size={14} color={theme['c-350']} />
+        <Icon name="chevron-right" rawSize={hmi.isWide ? 20 : 18} color={theme['c-350']} />
       </TouchableOpacity>
     )
-  }, [openArtist, t, theme])
+  }, [coverSize, hmi.isWide, itemHeight, openArtist, t, theme])
 
   const renderGenre: ListRenderItem<BydSyncGenre> = useCallback(({ item }) => {
     return (
-      <TouchableOpacity style={styles.item} onPress={() => { void openGenre(item) }}>
+      <TouchableOpacity style={{ ...styles.item, height: itemHeight }} onPress={() => { void openGenre(item) }}>
         {renderCover(item.cover, item.name)}
         <View style={styles.itemContent}>
-          <Text size={14} color={theme['c-font']} numberOfLines={1}>{item.name}</Text>
-          <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{item.count ? t('server_music_song_count', { count: item.count }) : ''}</Text>
+          <Text size={hmi.isWide ? 17 : 15} color={theme['c-font']} numberOfLines={1}>{item.name}</Text>
+          <Text size={12} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{item.count ? t('server_music_song_count', { count: item.count }) : ''}</Text>
         </View>
-        <Icon name="chevron-right" size={14} color={theme['c-350']} />
+        <Icon name="chevron-right" rawSize={hmi.isWide ? 20 : 18} color={theme['c-350']} />
       </TouchableOpacity>
     )
-  }, [openGenre, t, theme])
+  }, [coverSize, hmi.isWide, itemHeight, openGenre, t, theme])
 
   const renderSongList = (list: BydSyncTrack[], album?: BydSyncAlbum | null) => {
     return (
@@ -316,42 +318,52 @@ export default memo(() => {
           />
         )}
         keyExtractor={item => String(item.id)}
-        getItemLayout={(_, index) => ({ length: SONG_ITEM_HEIGHT, offset: SONG_ITEM_HEIGHT * index, index })}
-        ListEmptyComponent={<Text size={13} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
+        getItemLayout={(_, index) => ({ length: songItemHeight, offset: songItemHeight * index, index })}
+        ListEmptyComponent={<Text size={14} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
       />
     )
   }
 
   const renderHeader = () => {
     return (
-      <View style={styles.header}>
+      <View style={{ ...styles.header, paddingHorizontal: hmi.isWide ? 16 : 12 }}>
         <View style={styles.headerTop}>
           {detail.kind != 'none'
             ? <TouchableOpacity style={styles.backBtn} onPress={() => { setDetail({ kind: 'none' }) }}>
-              <Icon name="chevron-left" size={18} color={theme['c-font']} />
-              <Text size={13} color={theme['c-font']}>{t('server_music_back')}</Text>
+              <Icon name="chevron-left" rawSize={22} color={theme['c-font']} />
+              <Text size={15} color={theme['c-font']}>{t('server_music_back')}</Text>
             </TouchableOpacity>
             : <View style={styles.tabs}>
               {TABS.map(id => (
-                <TouchableOpacity key={id} style={{ ...styles.tab, backgroundColor: tab == id ? theme['c-primary-alpha-200'] : 'transparent' }} onPress={() => { handleTabPress(id) }}>
-                  <Text size={13} color={tab == id ? theme['c-primary'] : theme['c-font-label']}>{t(TAB_LABEL[id])}</Text>
+                <TouchableOpacity
+                  key={id}
+                  style={{
+                    ...styles.tab,
+                    minHeight: hmi.isWide ? 42 : 38,
+                    backgroundColor: tab == id ? theme['c-primary-alpha-200'] : 'transparent',
+                  }}
+                  onPress={() => { handleTabPress(id) }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: tab == id }}
+                >
+                  <Text size={hmi.isWide ? 15 : 14} color={tab == id ? theme['c-primary'] : theme['c-font-label']}>{t(TAB_LABEL[id])}</Text>
                 </TouchableOpacity>
               ))}
             </View>}
           <View style={styles.headerActions}>
             {selectionMode
               ? <>
-                <Text size={12} color={theme['c-350']} style={styles.selectedText}>{t('server_music_selected_count', { count: selectedCount })}</Text>
+                <Text size={13} color={theme['c-350']} style={styles.selectedText}>{t('server_music_selected_count', { count: selectedCount })}</Text>
                 <TouchableOpacity style={styles.iconBtn} onPress={() => { void handleCacheSelected() }}>
-                  <Icon name="download-2" size={17} color={theme['c-primary']} />
+                  <Icon name="download-2" rawSize={22} color={theme['c-primary']} />
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.iconBtn} onPress={clearSelection}>
-                  <Icon name="close" size={17} color={theme['c-font-label']} />
+                  <Icon name="close" rawSize={22} color={theme['c-font-label']} />
                 </TouchableOpacity>
               </>
               : <>
                 <TouchableOpacity style={styles.iconBtn} onPress={() => { setDetail({ kind: 'none' }); void loadList(tab, 1, true) }}>
-                  <Icon name="available_updates" size={16} color={theme['c-font-label']} />
+                  <Icon name="available_updates" rawSize={22} color={theme['c-font-label']} />
                 </TouchableOpacity>
               </>}
           </View>
@@ -359,34 +371,34 @@ export default memo(() => {
         {detail.kind == 'album'
           ? <View style={styles.detailHeader}>
             <View style={styles.itemContent}>
-              <Text size={16} color={theme['c-font']} numberOfLines={1}>{detail.album.name}</Text>
-              <Text size={11} color={theme['c-350']} numberOfLines={1}>{[detail.album.artist, detail.album.year].filter(Boolean).join(' · ')}</Text>
+              <Text size={hmi.isWide ? 18 : 16} color={theme['c-font']} numberOfLines={1}>{detail.album.name}</Text>
+              <Text size={12} color={theme['c-350']} numberOfLines={1}>{[detail.album.artist, detail.album.year].filter(Boolean).join(' · ')}</Text>
             </View>
             <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { void playSongs(detail.tracks, 0, detail.album) }}>
-              <Icon name="play" size={14} color={theme['c-primary']} />
-              <Text size={13} color={theme['c-primary']} style={styles.playAllText}>{t('server_music_play_all')}</Text>
+              <Icon name="play" rawSize={hmi.isWide ? 18 : 16} color={theme['c-primary']} />
+              <Text size={14} color={theme['c-primary']} style={styles.playAllText}>{t('server_music_play_all')}</Text>
             </TouchableOpacity>
           </View>
           : detail.kind == 'artist'
             ? <View style={styles.detailHeader}>
               <View style={styles.itemContent}>
-                <Text size={16} color={theme['c-font']} numberOfLines={1}>{detail.artist.name}</Text>
-                <Text size={11} color={theme['c-350']} numberOfLines={1}>{t('server_music_song_count', { count: detail.tracks.length })}</Text>
+                <Text size={hmi.isWide ? 18 : 16} color={theme['c-font']} numberOfLines={1}>{detail.artist.name}</Text>
+                <Text size={12} color={theme['c-350']} numberOfLines={1}>{t('server_music_song_count', { count: detail.tracks.length })}</Text>
               </View>
               <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { void playSongs(detail.tracks, 0) }}>
-                <Icon name="play" size={14} color={theme['c-primary']} />
-                <Text size={13} color={theme['c-primary']} style={styles.playAllText}>{t('server_music_play_all')}</Text>
+                <Icon name="play" rawSize={hmi.isWide ? 18 : 16} color={theme['c-primary']} />
+                <Text size={14} color={theme['c-primary']} style={styles.playAllText}>{t('server_music_play_all')}</Text>
               </TouchableOpacity>
             </View>
             : detail.kind == 'genre'
               ? <View style={styles.detailHeader}>
                 <View style={styles.itemContent}>
-                  <Text size={16} color={theme['c-font']} numberOfLines={1}>{detail.genre.name}</Text>
-                  <Text size={11} color={theme['c-350']} numberOfLines={1}>{t('server_music_song_count', { count: detail.tracks.length })}</Text>
+                  <Text size={hmi.isWide ? 18 : 16} color={theme['c-font']} numberOfLines={1}>{detail.genre.name}</Text>
+                  <Text size={12} color={theme['c-350']} numberOfLines={1}>{t('server_music_song_count', { count: detail.tracks.length })}</Text>
                 </View>
                 <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { void playSongs(detail.tracks, 0) }}>
-                  <Icon name="play" size={14} color={theme['c-primary']} />
-                  <Text size={13} color={theme['c-primary']} style={styles.playAllText}>{t('server_music_play_all')}</Text>
+                  <Icon name="play" rawSize={hmi.isWide ? 18 : 16} color={theme['c-primary']} />
+                  <Text size={14} color={theme['c-primary']} style={styles.playAllText}>{t('server_music_play_all')}</Text>
                 </TouchableOpacity>
               </View>
               : null}
@@ -398,11 +410,11 @@ export default memo(() => {
   const renderState = () => {
     return (
       <View style={styles.stateBox}>
-        <Text size={13} color={theme['c-font-label']} style={styles.stateText}>{hostConfigured ? t('server_music_connect_failed') : t('server_music_need_config')}</Text>
-        {hostConfigured && errMsg ? <Text size={11} color={theme['c-350']} style={styles.stateText}>{errMsg}</Text> : null}
+        <Text size={14} color={theme['c-font-label']} style={styles.stateText}>{hostConfigured ? t('server_music_connect_failed') : t('server_music_need_config')}</Text>
+        {hostConfigured && errMsg ? <Text size={12} color={theme['c-350']} style={styles.stateText}>{errMsg}</Text> : null}
         {hostConfigured
           ? <Button style={{ ...styles.retryBtn, backgroundColor: theme['c-primary'] }} onPress={() => { void applyConnection(false) }} disabled={connecting}>
-            <Text size={13} color={theme['c-primary-font']}>{connecting ? t('server_music_connecting') : t('server_music_retry')}</Text>
+            <Text size={15} color={theme['c-primary-font']}>{connecting ? t('server_music_connecting') : t('server_music_retry')}</Text>
           </Button>
           : null}
       </View>
@@ -421,11 +433,11 @@ export default memo(() => {
           data={artists}
           renderItem={renderArtist}
           keyExtractor={item => String(item.id)}
-          getItemLayout={(_, index) => ({ length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index })}
+          getItemLayout={(_, index) => ({ length: itemHeight, offset: itemHeight * index, index })}
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.4}
           ListFooterComponent={loadingMore ? <Loading style={styles.footerLoading} /> : null}
-          ListEmptyComponent={<Text size={13} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
+          ListEmptyComponent={<Text size={14} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
         />
       )
     }
@@ -435,8 +447,8 @@ export default memo(() => {
           data={genres}
           renderItem={renderGenre}
           keyExtractor={item => String(item.id)}
-          getItemLayout={(_, index) => ({ length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index })}
-          ListEmptyComponent={<Text size={13} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
+          getItemLayout={(_, index) => ({ length: itemHeight, offset: itemHeight * index, index })}
+          ListEmptyComponent={<Text size={14} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
         />
       )
     }
@@ -445,11 +457,11 @@ export default memo(() => {
         data={albums}
         renderItem={renderAlbum}
         keyExtractor={item => String(item.id)}
-        getItemLayout={(_, index) => ({ length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index })}
+        getItemLayout={(_, index) => ({ length: itemHeight, offset: itemHeight * index, index })}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.4}
         ListFooterComponent={loadingMore ? <Loading style={styles.footerLoading} /> : null}
-        ListEmptyComponent={<Text size={13} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
+        ListEmptyComponent={<Text size={14} color={theme['c-350']} style={styles.empty}>{t('server_music_empty')}</Text>}
       />
     )
   }
@@ -458,7 +470,7 @@ export default memo(() => {
     <View style={styles.container}>
       {renderHeader()}
       {ready
-        ? <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.hostLine}>{getConfig().host}</Text>
+        ? <Text size={12} color={theme['c-350']} numberOfLines={1} style={styles.hostLine}>{getConfig().host}</Text>
         : null}
       <View style={styles.body}>{renderBody()}</View>
     </View>
@@ -474,52 +486,54 @@ const SongRow = memo(({ item, index, selected, selectionMode, onPress, onLongPre
   onLongPress: () => void
 }) => {
   const theme = useTheme()
+  const hmi = useHmiLayout()
+  const coverSize = hmi.isWide ? 44 : 36
   const cover = buildCoverUrl(item.cover)
   return (
-    <TouchableOpacity style={styles.songItem} onPress={onPress} onLongPress={onLongPress} delayLongPress={350}>
+    <TouchableOpacity style={{ ...styles.songItem, height: hmi.isWide ? 64 : 58 }} onPress={onPress} onLongPress={onLongPress} delayLongPress={350}>
       {selectionMode
-        ? <Icon name={selected ? 'checkbox-marked' : 'checkbox-blank-outline'} size={18} color={selected ? theme['c-primary'] : theme['c-350']} style={styles.songCheck} />
-        : <Text size={12} color={theme['c-350']} style={styles.songIndex}>{index + 1}</Text>}
+        ? <Icon name={selected ? 'checkbox-marked' : 'checkbox-blank-outline'} rawSize={22} color={selected ? theme['c-primary'] : theme['c-350']} style={styles.songCheck} />
+        : <Text size={13} color={theme['c-350']} style={styles.songIndex}>{index + 1}</Text>}
       {cover
-        ? <Image source={{ uri: cover }} style={styles.songCover} />
-        : <View style={{ ...styles.songCover, backgroundColor: theme['c-primary-alpha-200'] }} />}
+        ? <Image source={{ uri: cover }} style={{ ...styles.songCover, width: coverSize, height: coverSize }} />
+        : <View style={{ ...styles.songCover, width: coverSize, height: coverSize, backgroundColor: theme['c-primary-alpha-200'] }} />}
       <View style={styles.songContent}>
-        <Text size={14} color={theme['c-font']} numberOfLines={1}>{item.title}</Text>
-        <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{item.artist ?? ''}</Text>
+        <Text size={hmi.isWide ? 16 : 15} color={theme['c-font']} numberOfLines={1}>{item.title}</Text>
+        <Text size={12} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{item.artist ?? ''}</Text>
       </View>
-      <Text size={11} color={theme['c-350']}>{formatDuration(item.duration)}</Text>
+      <Text size={12} color={theme['c-350']}>{formatDuration(item.duration)}</Text>
     </TouchableOpacity>
   )
 })
 
 const styles = createStyle({
   container: { flex: 1 },
-  header: { paddingHorizontal: 12, paddingTop: 6 },
+  header: { paddingHorizontal: 12, paddingTop: 8 },
   headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   selectedText: { marginRight: 4 },
-  iconBtn: { padding: 8 },
+  iconBtn: { padding: 12, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   tabs: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
-  tab: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, marginRight: 8, marginBottom: 4 },
-  backBtn: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingRight: 12 },
-  detailHeader: { flexDirection: 'row', alignItems: 'center', paddingTop: 6 },
-  playAllBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16 },
+  tab: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, marginRight: 8, marginBottom: 4, justifyContent: 'center' },
+  backBtn: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingVertical: 10, paddingRight: 12 },
+  detailHeader: { flexDirection: 'row', alignItems: 'center', paddingTop: 8, paddingBottom: 4 },
+  playAllBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, minHeight: 40, borderRadius: 20 },
   playAllText: { marginLeft: 4 },
   hostLine: { paddingHorizontal: 14, paddingTop: 2 },
   body: { flex: 1, marginTop: 4 },
-  item: { height: ITEM_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
-  itemContent: { flex: 1, justifyContent: 'center', marginLeft: 10 },
+  item: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
+  itemContent: { flex: 1, justifyContent: 'center', marginLeft: 12 },
   itemDesc: { marginTop: 2 },
   cover: { width: 44, height: 44, borderRadius: 8 },
-  songItem: { height: SONG_ITEM_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
-  songIndex: { width: 22 },
-  songCheck: { width: 22 },
-  songCover: { width: 36, height: 36, borderRadius: 6 },
-  songContent: { flex: 1, justifyContent: 'center', marginLeft: 10 },
-  empty: { textAlign: 'center', marginTop: 40 },
+  songItem: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
+  songIndex: { width: 28 },
+  songCheck: { width: 28 },
+  songCover: { borderRadius: 6 },
+  songContent: { flex: 1, justifyContent: 'center', marginLeft: 12 },
+  empty: { textAlign: 'center', marginTop: 48 },
   loading: { marginTop: 40 },
   footerLoading: { marginVertical: 12 },
-  stateBox: { paddingHorizontal: 24, paddingTop: 36, alignItems: 'center' },
+  stateBox: { paddingHorizontal: 24, paddingTop: 48, alignItems: 'center' },
   stateText: { textAlign: 'center', lineHeight: 20, marginBottom: 12 },
-  retryBtn: { paddingHorizontal: 22, paddingVertical: 9, borderRadius: 18 },
+  retryBtn: { paddingHorizontal: 26, paddingVertical: 12, borderRadius: 24 },
 })

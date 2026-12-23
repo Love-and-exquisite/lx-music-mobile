@@ -8,6 +8,7 @@ import { useIsPlay } from '@/store/player/hook'
 import { useLayout } from '@/utils/hooks'
 import { marginLeft } from '../constant'
 import { BTN_WIDTH } from '../MoreBtn/Btn'
+import { useHmiLayout } from '@/utils/hmi'
 
 // const WIDTH = scaleSizeW(48)
 
@@ -47,7 +48,9 @@ const TogglePlayBtn = ({ size }: { size: number }) => {
 const MIN_SIZE = BTN_WIDTH * 1.1
 export default () => {
   const { onLayout, height, width } = useLayout()
-  const size = Math.max(Math.min(height * 0.65, (width - marginLeft) * 0.52 * 0.3) * global.lx.fontSize, MIN_SIZE)
+  const hmi = useHmiLayout()
+  const minSize = hmi.isWide ? 60 : 48
+  const size = Math.max(Math.min(height * 0.65, (width - marginLeft) * 0.52 * 0.3) * global.lx.fontSize, minSize, MIN_SIZE)
   return (
     <View style={{ ...styles.content, gap: size * 0.5 }} onLayout={onLayout}>
       <PrevBtn size={size} />

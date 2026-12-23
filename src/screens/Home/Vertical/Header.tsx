@@ -14,6 +14,7 @@ import { scaleSizeH } from '@/utils/pixelRatio'
 import { HEADER_HEIGHT } from '@/config/constant'
 import { type InitState as CommonState } from '@/store/common/state'
 import SearchTypeSelector from '@/screens/Home/Views/Search/SearchTypeSelector'
+import { useHmiLayout } from '@/utils/hmi'
 
 const headerComponents: Partial<Record<CommonState['navActiveId'], React.ReactNode>> = {
   nav_search: <SearchTypeSelector />,
@@ -31,6 +32,8 @@ const LeftHeader = () => {
   const id = useNavActiveId()
   const t = useI18n()
   const statusBarHeight = useStatusbarHeight()
+  const hmi = useHmiLayout()
+  const headerHeight = Math.max(scaleSizeH(HEADER_HEIGHT), hmi.minTouch)
 
   const openMenu = () => {
     global.app_event.changeMenuVisible(true)
@@ -39,15 +42,19 @@ const LeftHeader = () => {
   return (
     <View style={{
       ...styles.container,
-      height: scaleSizeH(HEADER_HEIGHT) + statusBarHeight,
+      height: headerHeight + statusBarHeight,
       paddingTop: statusBarHeight,
     }}>
       <View style={styles.left}>
-        <TouchableOpacity style={styles.btn} onPress={openMenu}>
-          <Icon color={theme['c-font']} name="menu" size={18} />
+        <TouchableOpacity
+          style={[styles.btn, { width: headerHeight }]}
+          onPress={openMenu}
+          accessibilityRole="button"
+        >
+          <Icon color={theme['c-font']} name="menu" size={20} rawSize={20} />
         </TouchableOpacity>
         <TouchableOpacity style={styles.titleBtn} onPress={openMenu}>
-          <Text style={styles.leftTitle} size={18}>{t(id)}</Text>
+          <Text style={styles.leftTitle} size={19}>{t(id)}</Text>
         </TouchableOpacity>
       </View>
       {headerComponents[id] ?? null}
@@ -71,6 +78,8 @@ const RightHeader = () => {
   const t = useI18n()
   const id = useNavActiveId()
   const statusBarHeight = useStatusbarHeight()
+  const hmi = useHmiLayout()
+  const headerHeight = Math.max(scaleSizeH(HEADER_HEIGHT), hmi.minTouch)
 
   const openMenu = () => {
     global.app_event.changeMenuVisible(true)
@@ -78,17 +87,21 @@ const RightHeader = () => {
   return (
     <View style={{
       ...styles.container,
-      height: scaleSizeH(HEADER_HEIGHT) + statusBarHeight,
+      height: headerHeight + statusBarHeight,
       paddingTop: statusBarHeight,
     }}>
       <View style={styles.left}>
         <TouchableOpacity style={styles.titleBtn} onPress={openMenu}>
-          <Text style={styles.rightTitle} size={18}>{t(id)}</Text>
+          <Text style={styles.rightTitle} size={19}>{t(id)}</Text>
         </TouchableOpacity>
       </View>
       {headerComponents[id] ?? null}
-      <TouchableOpacity style={styles.btn} onPress={openMenu}>
-        <Icon color={theme['c-font']} name="menu" size={18} />
+      <TouchableOpacity
+        style={[styles.btn, { width: headerHeight }]}
+        onPress={openMenu}
+        accessibilityRole="button"
+      >
+        <Icon color={theme['c-font']} name="menu" size={20} rawSize={20} />
       </TouchableOpacity>
       {/* <TouchableOpacity style={styles.btn} onPress={openSetting}>
         <Icon style={{ ...styles.btnText, color: theme['c-font'] }} name="setting" size={styles.btnText.fontSize} />

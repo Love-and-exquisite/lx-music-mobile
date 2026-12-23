@@ -10,6 +10,7 @@ import { createStyle } from '@/utils/tools'
 // import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
+import { useHmiLayout } from '@/utils/hmi'
 
 
 export default memo(({ isHome = false }: { isHome?: boolean }) => {
@@ -17,22 +18,28 @@ export default memo(({ isHome = false }: { isHome?: boolean }) => {
   const { keyboardShown } = useKeyboard()
   const theme = useTheme()
   const autoHidePlayBar = useSettingValue('common.autoHidePlayBar')
+  const hmi = useHmiLayout()
 
   const playerComponent = useMemo(() => (
-    <View style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}>
+    <View style={{
+      ...styles.container,
+      backgroundColor: theme['c-content-background'],
+      paddingVertical: hmi.isWide ? 8 : 6,
+      paddingLeft: hmi.isWide ? 10 : 6,
+    }}>
       <Pic isHome={isHome} />
-      <View style={styles.center}>
+      <View style={{ ...styles.center, paddingLeft: hmi.isWide ? 10 : 6 }}>
         <Title isHome={isHome} />
         {/* <View style={{ ...styles.row, justifyContent: 'space-between' }}>
           <PlayTime />
         </View> */}
         <PlayInfo isHome={isHome} />
       </View>
-      <View style={styles.right}>
+      <View style={{ ...styles.right, paddingLeft: hmi.isWide ? 8 : 4, paddingRight: hmi.isWide ? 8 : 4 }}>
         <ControlBtn />
       </View>
     </View>
-  ), [theme, isHome])
+  ), [theme, isHome, hmi])
 
   // console.log('render pb')
 

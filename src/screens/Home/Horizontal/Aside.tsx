@@ -6,12 +6,14 @@ import { Icon } from '@/components/common/Icon'
 import { confirmDialog, createStyle, exitApp as backHome } from '@/utils/tools'
 import { NAV_MENUS } from '@/config/constant'
 import type { InitState } from '@/store/common/state'
+import Text from '@/components/common/Text'
+import { useI18n } from '@/lang'
 // import commonState from '@/store/common/state'
 import { exitApp, setNavActiveId } from '@/core/common'
 import { BorderWidths } from '@/theme'
 import { useSettingValue } from '@/store/setting/hook'
 
-const NAV_WIDTH = 68
+const NAV_WIDTH = 100
 
 const styles = createStyle({
   container: {
@@ -25,41 +27,43 @@ const styles = createStyle({
     width: NAV_WIDTH,
   },
   header: {
-    paddingTop: 15,
-    paddingBottom: 15,
+    paddingTop: 12,
+    paddingBottom: 12,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
   },
   headerText: {
     textAlign: 'center',
-    marginLeft: 16,
+    marginLeft: 10,
   },
   menus: {
     flex: 1,
   },
   list: {
-    // paddingTop: 10,
+    paddingTop: 6,
     paddingBottom: 15,
   },
   menuItem: {
-    flexDirection: 'row',
-    paddingTop: 15,
-    paddingBottom: 15,
-    // paddingLeft: 25,
-    // paddingRight: 25,
+    flexDirection: 'column',
+    marginHorizontal: 8,
+    marginVertical: 2,
+    paddingTop: 8,
+    paddingBottom: 8,
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
-    // backgroundColor: 'rgba(0, 0, 0, 0.2)',
+    minHeight: 58,
   },
   iconContent: {
-    // width: 24,
-    // backgroundColor: 'rgba(0, 0, 0, 0.2)',
+    width: 24,
+    height: 24,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   text: {
-    paddingLeft: 15,
-    // fontWeight: '500',
+    marginTop: 3,
+    textAlign: 'center',
   },
 })
 
@@ -69,8 +73,8 @@ const Header = () => {
   return (
     <View style={{ paddingTop: statusBarHeight }}>
       <View style={styles.header}>
-        <Icon name="logo" color={theme['c-primary-dark-100-alpha-300']} size={22} />
-        {/* <Text style={styles.headerText} size={16} color={theme['c-primary-dark-100-alpha-300']}>LX Music</Text> */}
+        <Icon name="logo" color={theme['c-primary-dark-100-alpha-300']} size={26} rawSize={26} />
+        <Text style={styles.headerText} size={17} color={theme['c-primary-dark-100-alpha-300']}>LX Music</Text>
       </View>
     </View>
   )
@@ -83,23 +87,28 @@ const MenuItem = ({ id, icon, onPress }: {
   icon: string
   onPress: (id: IdType) => void
 }) => {
-  // const t = useI18n()
+  const t = useI18n()
   const activeId = useNavActiveId()
   const theme = useTheme()
+  const active = activeId == id
+  const bgColor = active ? theme['c-primary-background-hover'] : 'transparent'
+  const color = active ? theme['c-primary-font'] : theme['c-font-label']
 
-  return activeId == id
-    ? <View style={styles.menuItem}>
-        <View style={styles.iconContent}>
-          <Icon name={icon} size={20} color={theme['c-primary-font-active']} />
-        </View>
-        {/* <Text style={styles.text} size={14} color={theme['c-primary-font']}>{t(id)}</Text> */}
+  return (
+    <TouchableOpacity
+      style={[styles.menuItem, { backgroundColor: bgColor }]}
+      onPress={() => { if (!active) onPress(id) }}
+      activeOpacity={0.6}
+      accessibilityRole="button"
+      accessibilityLabel={t(id)}
+      accessibilityState={{ selected: active }}
+    >
+      <View style={styles.iconContent}>
+        <Icon name={icon} size={24} rawSize={24} color={active ? theme['c-primary-font-active'] : color} />
       </View>
-    : <TouchableOpacity style={styles.menuItem} onPress={() => { onPress(id) }}>
-        <View style={styles.iconContent}>
-          <Icon name={icon} size={20} color={theme['c-font-label']} />
-        </View>
-        {/* <Text style={styles.text} size={14}>{t(id)}</Text> */}
-      </TouchableOpacity>
+      <Text style={styles.text} size={12} color={color} numberOfLines={1}>{t(id)}</Text>
+    </TouchableOpacity>
+  )
 }
 
 export default memo(() => {
@@ -134,14 +143,14 @@ export default memo(() => {
       <ScrollView style={styles.menus}>
         <View style={styles.list}>
           {NAV_MENUS.map(menu => <MenuItem key={menu.id} id={menu.id} icon={menu.icon} onPress={handlePress} />)}
+          {
+            showBackBtn ? <MenuItem id="back_home" icon="home" onPress={handlePress} /> : null
+          }
+          {
+            showExitBtn ? <MenuItem id="nav_exit" icon="exit2" onPress={handlePress} /> : null
+          }
         </View>
       </ScrollView>
-      {
-        showBackBtn ? <MenuItem id="back_home" icon="home" onPress={handlePress} /> : null
-      }
-      {
-        showExitBtn ? <MenuItem id="nav_exit" icon="exit2" onPress={handlePress} /> : null
-      }
     </View>
   )
 })

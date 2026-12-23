@@ -1,4 +1,5 @@
 import Content from './Content'
+import HomeTabBar from './HomeTabBar'
 import PlayerBar from '@/components/player/PlayerBar'
 
 export default () => {
@@ -6,6 +7,7 @@ export default () => {
     <>
       <Content />
       <PlayerBar isHome />
+      <HomeTabBar />
     </>
   )
 }

@@ -4,9 +4,8 @@ import { useIsPlay } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
 import { playNext, playPrev, togglePlay } from '@/core/player/player'
 import { createStyle } from '@/utils/tools'
-import { useHorizontalMode } from '@/utils/hooks'
+import { useHmiLayout } from '@/utils/hmi'
 
-const BTN_SIZE = 24
 const handlePlayPrev = () => {
   void playPrev()
 }
@@ -16,20 +15,36 @@ const handlePlayNext = () => {
 
 const PlayPrevBtn = () => {
   const theme = useTheme()
+  const hmi = useHmiLayout()
+  const size = hmi.isWide ? 60 : 48
 
   return (
-    <TouchableOpacity style={styles.cotrolBtn} activeOpacity={0.5} onPress={handlePlayPrev}>
-      <Icon name='prevMusic' color={theme['c-button-font']} size={BTN_SIZE} />
+    <TouchableOpacity
+      style={[styles.cotrolBtn, { width: size, height: size }]}
+      activeOpacity={0.5}
+      onPress={handlePlayPrev}
+      accessibilityRole="button"
+      accessibilityLabel={global.i18n.t('play_prev')}
+    >
+      <Icon name='prevMusic' color={theme['c-button-font']} rawSize={hmi.isWide ? 28 : 24} />
     </TouchableOpacity>
   )
 }
 
 const PlayNextBtn = () => {
   const theme = useTheme()
+  const hmi = useHmiLayout()
+  const size = hmi.isWide ? 60 : 48
 
   return (
-    <TouchableOpacity style={styles.cotrolBtn} activeOpacity={0.5} onPress={handlePlayNext}>
-      <Icon name='nextMusic' color={theme['c-button-font']} size={BTN_SIZE} />
+    <TouchableOpacity
+      style={[styles.cotrolBtn, { width: size, height: size }]}
+      activeOpacity={0.5}
+      onPress={handlePlayNext}
+      accessibilityRole="button"
+      accessibilityLabel={global.i18n.t('play_next')}
+    >
+      <Icon name='nextMusic' color={theme['c-button-font']} rawSize={hmi.isWide ? 28 : 24} />
     </TouchableOpacity>
   )
 }
@@ -37,16 +52,24 @@ const PlayNextBtn = () => {
 const TogglePlayBtn = () => {
   const isPlay = useIsPlay()
   const theme = useTheme()
+  const hmi = useHmiLayout()
+  const size = hmi.isWide ? 60 : 48
 
   return (
-    <TouchableOpacity style={styles.cotrolBtn} activeOpacity={0.5} onPress={togglePlay}>
-      <Icon name={isPlay ? 'pause' : 'play'} color={theme['c-button-font']} size={BTN_SIZE} />
+    <TouchableOpacity
+      style={[styles.cotrolBtn, { width: size, height: size }]}
+      activeOpacity={0.5}
+      onPress={togglePlay}
+      accessibilityRole="button"
+      accessibilityLabel={global.i18n.t(isPlay ? 'pause' : 'play')}
+    >
+      <Icon name={isPlay ? 'pause' : 'play'} color={theme['c-button-font']} rawSize={hmi.isWide ? 28 : 24} />
     </TouchableOpacity>
   )
 }
 
 export default () => {
-  const isHorizontalMode = useHorizontalMode()
+  const hmi = useHmiLayout()
   return (
     <>
       {/* <TouchableOpacity activeOpacity={0.5} onPress={toggleNextPlayMode}>
@@ -56,7 +79,7 @@ export default () => {
       </TouchableOpacity>
     */}
       {/* {btnPrev} */}
-      { isHorizontalMode ? <PlayPrevBtn /> : null }
+      { hmi.isWide ? <PlayPrevBtn /> : null }
       <TogglePlayBtn />
       <PlayNextBtn />
     </>
@@ -66,8 +89,8 @@ export default () => {
 
 const styles = createStyle({
   cotrolBtn: {
-    width: 46,
-    height: 46,
+    width: 48,
+    height: 48,
     justifyContent: 'center',
     alignItems: 'center',
 

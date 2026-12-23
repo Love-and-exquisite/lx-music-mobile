@@ -24,9 +24,7 @@ import Text from '@/components/common/Text'
 import { Icon } from '@/components/common/Icon'
 import Loading from '@/components/common/Loading'
 import { isExtraTagSupported } from '@/utils/localTags'
-
-const GROUP_ITEM_HEIGHT = scaleSizeH(66)
-const SONG_ITEM_HEIGHT = scaleSizeH(56)
+import { useHmiLayout } from '@/utils/hmi'
 
 /** 曲库页签：音乐（按歌名排序的平铺列表）+ 四个分组维度 */
 type LibraryTab = 'song' | GroupDimension
@@ -130,31 +128,34 @@ const GroupItem = memo(({ item, onPress }: {
 }) => {
   const theme = useTheme()
   const t = useI18n()
+  const hmi = useHmiLayout()
+  const itemHeight = hmi.isWide ? 72 : 66
+  const coverSize = hmi.isWide ? 48 : 42
   // 分组用组内第一首歌的封面：专辑维度就是专辑封面，艺人/作曲人维度就是该歌手/作曲人的代表封面
   const artwork = useArtwork(item.musics[0]?.meta?.filePath)
 
   return (
-    <TouchableOpacity style={{ ...styles.item, height: GROUP_ITEM_HEIGHT }} onPress={() => { onPress(item) }}>
-      <Cover uri={artwork} />
+    <TouchableOpacity style={{ ...styles.item, height: itemHeight }} onPress={() => { onPress(item) }}>
+      <Cover uri={artwork} size={coverSize} />
       <View style={styles.itemContent}>
-        <Text size={14} numberOfLines={1}>{item.title}</Text>
-        <Text size={11} color={theme['c-350']} style={styles.itemDesc}>
+        <Text size={hmi.isWide ? 16 : 15} numberOfLines={1}>{item.title}</Text>
+        <Text size={12} color={theme['c-350']} style={styles.itemDesc}>
           {t('local_music_group_count', { count: item.musics.length })}
         </Text>
       </View>
-      <Icon name="chevron-right" size={13} color={theme['c-350']} />
+      <Icon name="chevron-right" rawSize={hmi.isWide ? 18 : 16} color={theme['c-350']} />
     </TouchableOpacity>
   )
 })
 
-const Cover = memo(({ uri }: { uri: string | null }) => {
+const Cover = memo(({ uri, size }: { uri: string | null, size: number }) => {
   const theme = useTheme()
   if (uri) {
-    return <Image source={{ uri }} style={styles.cover} resizeMode="cover" resizeMethod="resize" fadeDuration={0} />
+    return <Image source={{ uri }} style={{ ...styles.cover, width: size, height: size }} resizeMode="cover" resizeMethod="resize" fadeDuration={0} />
   }
   return (
-    <View style={{ ...styles.cover, backgroundColor: theme['c-primary-alpha-200'], alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name="album" size={16} color={theme['c-350']} />
+    <View style={{ ...styles.cover, width: size, height: size, backgroundColor: theme['c-primary-alpha-200'], alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name="album" rawSize={Math.round(size * 0.45)} color={theme['c-350']} />
     </View>
   )
 })
@@ -165,6 +166,9 @@ const SongItem = memo(({ item, index, onPress }: {
   onPress: (index: number) => void
 }) => {
   const theme = useTheme()
+  const hmi = useHmiLayout()
+  const itemHeight = hmi.isWide ? 64 : 58
+  const coverSize = hmi.isWide ? 48 : 42
   const artwork = useArtwork(item.meta?.filePath)
 
   const singer = item.singer?.trim()
@@ -173,16 +177,16 @@ const SongItem = memo(({ item, index, onPress }: {
   const subTitle = [singer, composer ? `作曲: ${composer}` : ''].filter(Boolean).join(' · ') || '-'
 
   return (
-    <TouchableOpacity style={{ ...styles.item, height: SONG_ITEM_HEIGHT }} onPress={() => { onPress(index) }}>
-      <Text size={12} color={theme['c-350']} style={styles.songIndex}>{index + 1}</Text>
-      <Cover uri={artwork} />
+    <TouchableOpacity style={{ ...styles.item, height: itemHeight }} onPress={() => { onPress(index) }}>
+      <Text size={13} color={theme['c-350']} style={styles.songIndex}>{index + 1}</Text>
+      <Cover uri={artwork} size={coverSize} />
       <View style={styles.itemContent}>
-        <Text size={14} numberOfLines={1}>{item.name}</Text>
-        <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{subTitle}</Text>
+        <Text size={hmi.isWide ? 16 : 15} numberOfLines={1}>{item.name}</Text>
+        <Text size={12} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>{subTitle}</Text>
       </View>
       <View style={styles.songRight}>
-        <Text size={11} color={theme['c-350']}>{item.interval ?? ''}</Text>
-        <Text size={10} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>
+        <Text size={12} color={theme['c-350']}>{item.interval ?? ''}</Text>
+        <Text size={11} color={theme['c-350']} numberOfLines={1} style={styles.itemDesc}>
           {[item.meta?.albumName, item.meta?.year].filter(Boolean).join(' · ')}
         </Text>
       </View>
@@ -245,6 +249,9 @@ const ScanProgressPanel = memo(({ progress }: { progress: LocalScanProgress }) =
 export default () => {
   const theme = useTheme()
   const t = useI18n()
+  const hmi = useHmiLayout()
+  const groupItemHeight = hmi.isWide ? 72 : 66
+  const songItemHeight = hmi.isWide ? 64 : 58
   const musics = useLocalMusics()
   const fetching = useListFetching(LOCAL_LIST_ID)
   const scanProgress = useLocalScanProgress()
@@ -355,20 +362,20 @@ export default () => {
 
   const header = (
     <View>
-      <View style={styles.toolbar}>
+      <View style={{ ...styles.toolbar, height: hmi.isWide ? 56 : 48 }}>
         <View style={styles.toolbarTitle}>
-          <Icon name="sd-card" size={15} color={theme['c-primary-font']} />
-          <Text size={15} style={styles.toolbarTitleText}>{t('nav_local')}</Text>
-          <Text size={11} color={theme['c-350']} style={styles.toolbarCount}>
+          <Icon name="sd-card" rawSize={hmi.isWide ? 22 : 20} color={theme['c-primary-font']} />
+          <Text size={hmi.isWide ? 18 : 17} style={styles.toolbarTitleText}>{t('nav_local')}</Text>
+          <Text size={12} color={theme['c-350']} style={styles.toolbarCount}>
             {t('local_music_total', { total: musics.length })}
           </Text>
         </View>
         <View style={styles.toolbarActions}>
           <TouchableOpacity style={styles.toolbarBtn} onPress={handleSelectFolder}>
-            <Icon name="add_folder" size={15} color={theme['c-primary-font']} />
+            <Icon name="add_folder" rawSize={hmi.isWide ? 22 : 20} color={theme['c-primary-font']} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.toolbarBtn} onPress={handleScan}>
-            <Icon name="available_updates" size={15} color={theme['c-primary-font']} />
+            <Icon name="available_updates" rawSize={hmi.isWide ? 22 : 20} color={theme['c-primary-font']} />
           </TouchableOpacity>
         </View>
       </View>
@@ -376,10 +383,16 @@ export default () => {
         {TAB_ORDER.map(item => (
           <TouchableOpacity
             key={item}
-            style={{ ...styles.tab, backgroundColor: item === tab ? theme['c-primary-alpha-200'] : 'transparent' }}
+            style={{
+              ...styles.tab,
+              minHeight: hmi.isWide ? 42 : 38,
+              backgroundColor: item === tab ? theme['c-primary-alpha-200'] : 'transparent',
+            }}
             onPress={() => { setTab(item) }}
+            accessibilityRole="button"
+            accessibilityState={{ selected: item === tab }}
           >
-            <Text size={12} color={item === tab ? theme['c-primary-font'] : theme['c-font-label']}>
+            <Text size={hmi.isWide ? 15 : 14} color={item === tab ? theme['c-primary-font'] : theme['c-font-label']} numberOfLines={1}>
               {t(TAB_LABEL_KEY[item])}
             </Text>
           </TouchableOpacity>
@@ -415,13 +428,13 @@ export default () => {
       {tab === 'song'
         ? (
           <View style={styles.container}>
-            <View style={styles.groupHeader}>
-              <Text size={14} numberOfLines={1} style={styles.groupTitle}>
+            <View style={{ ...styles.groupHeader, height: hmi.isWide ? 52 : 46 }}>
+              <Text size={hmi.isWide ? 16 : 15} numberOfLines={1} style={styles.groupTitle}>
                 {t('local_music_group_song')} · {t('local_music_total', { total: sortedSongs.length })}
               </Text>
-              <TouchableOpacity style={styles.playAllBtn} onPress={() => { playSongList(0) }}>
-                <Icon name="play-outline" size={13} color={theme['c-primary-font']} />
-                <Text size={12} color={theme['c-primary-font']} style={styles.playAllText}>{t('local_music_play_all')}</Text>
+              <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { playSongList(0) }}>
+                <Icon name="play-outline" rawSize={hmi.isWide ? 18 : 16} color={theme['c-primary-font']} />
+                <Text size={13} color={theme['c-primary-font']} style={styles.playAllText}>{t('local_music_play_all')}</Text>
               </TouchableOpacity>
             </View>
             <FlatList
@@ -434,7 +447,7 @@ export default () => {
               maxToRenderPerBatch={8}
               windowSize={9}
               removeClippedSubviews
-              getItemLayout={(_, index) => ({ length: SONG_ITEM_HEIGHT, offset: SONG_ITEM_HEIGHT * index, index })}
+              getItemLayout={(_, index) => ({ length: songItemHeight, offset: songItemHeight * index, index })}
               ListFooterComponent={
                 <LoadMoreFooter
                   hasMore={visibleSongs.length < sortedSongs.length}
@@ -448,15 +461,15 @@ export default () => {
         : activeGroup
           ? (
             <View style={styles.container}>
-              <View style={styles.groupHeader}>
+              <View style={{ ...styles.groupHeader, height: hmi.isWide ? 52 : 46 }}>
                 <TouchableOpacity style={styles.groupBack} onPress={() => { setActiveGroupKey(null) }}>
-                  <Icon name="chevron-left" size={15} color={theme['c-primary-font']} />
-                  <Text size={12} color={theme['c-primary-font']}>{t('local_music_back_to_groups')}</Text>
+                  <Icon name="chevron-left" rawSize={hmi.isWide ? 20 : 18} color={theme['c-primary-font']} />
+                  <Text size={13} color={theme['c-primary-font']}>{t('local_music_back_to_groups')}</Text>
                 </TouchableOpacity>
-                <Text size={14} numberOfLines={1} style={styles.groupTitle}>{activeGroup.title}</Text>
-                <TouchableOpacity style={styles.playAllBtn} onPress={() => { playGroup(activeGroup, 0) }}>
-                  <Icon name="play-outline" size={13} color={theme['c-primary-font']} />
-                  <Text size={12} color={theme['c-primary-font']} style={styles.playAllText}>{t('local_music_play_all')}</Text>
+                <Text size={hmi.isWide ? 16 : 15} numberOfLines={1} style={styles.groupTitle}>{activeGroup.title}</Text>
+                <TouchableOpacity style={{ ...styles.playAllBtn, backgroundColor: theme['c-primary-alpha-200'] }} onPress={() => { playGroup(activeGroup, 0) }}>
+                  <Icon name="play-outline" rawSize={hmi.isWide ? 18 : 16} color={theme['c-primary-font']} />
+                  <Text size={13} color={theme['c-primary-font']} style={styles.playAllText}>{t('local_music_play_all')}</Text>
                 </TouchableOpacity>
               </View>
               <FlatList
@@ -469,7 +482,7 @@ export default () => {
                 maxToRenderPerBatch={8}
                 windowSize={9}
                 removeClippedSubviews
-                getItemLayout={(_, index) => ({ length: SONG_ITEM_HEIGHT, offset: SONG_ITEM_HEIGHT * index, index })}
+                getItemLayout={(_, index) => ({ length: songItemHeight, offset: songItemHeight * index, index })}
                 ListFooterComponent={
                   <LoadMoreFooter
                     hasMore={visibleSongs.length < activeGroup.musics.length}
@@ -491,7 +504,7 @@ export default () => {
               maxToRenderPerBatch={6}
               windowSize={7}
               removeClippedSubviews
-              getItemLayout={(_, index) => ({ length: GROUP_ITEM_HEIGHT, offset: GROUP_ITEM_HEIGHT * index, index })}
+              getItemLayout={(_, index) => ({ length: groupItemHeight, offset: groupItemHeight * index, index })}
               ListFooterComponent={
                 <LoadMoreFooter
                   hasMore={visibleGroups.length < groups.length}
@@ -515,7 +528,7 @@ const styles = createStyle({
     justifyContent: 'space-between',
     paddingLeft: 16,
     paddingRight: 10,
-    height: scaleSizeH(44),
+    height: 48,
   },
   toolbarTitle: {
     flexDirection: 'row',
@@ -531,21 +544,29 @@ const styles = createStyle({
     flexDirection: 'row',
   },
   toolbarBtn: {
-    padding: 8,
+    padding: 10,
+    minWidth: 48,
+    minHeight: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabs: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingLeft: 10,
     paddingRight: 10,
-    paddingBottom: 6,
+    paddingBottom: 4,
   },
   tab: {
     paddingLeft: 12,
     paddingRight: 12,
-    paddingTop: 6,
-    paddingBottom: 6,
-    borderRadius: 4,
+    paddingTop: 8,
+    paddingBottom: 8,
+    borderRadius: 16,
     marginRight: 8,
+    marginBottom: 4,
+    justifyContent: 'center',
   },
   tip: {
     paddingLeft: 16,
@@ -602,11 +623,13 @@ const styles = createStyle({
     alignItems: 'center',
     paddingLeft: 12,
     paddingRight: 12,
-    height: scaleSizeH(40),
+    height: 46,
   },
   groupBack: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingVertical: 8,
+    paddingRight: 6,
   },
   groupTitle: {
     flex: 1,
@@ -615,6 +638,9 @@ const styles = createStyle({
   playAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: 12,
+    minHeight: 36,
+    borderRadius: 18,
   },
   playAllText: {
     marginLeft: 4,
@@ -631,6 +657,10 @@ const styles = createStyle({
   },
   emptyBtn: {
     marginTop: 14,
-    padding: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    minHeight: 48,
+    justifyContent: 'center',
+    borderRadius: 24,
   },
 })

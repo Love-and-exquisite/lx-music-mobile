@@ -5,6 +5,7 @@ import type { InputType, InputProps } from '@/components/common/Input'
 import Input from '@/components/common/Input'
 import { useTheme } from '@/store/theme/hook'
 import Text from '@/components/common/Text'
+import { useHmiLayout } from '@/utils/hmi'
 
 
 export interface InputItemProps extends InputProps {
@@ -19,6 +20,7 @@ export default memo(({ value, label, onChanged, ...props }: InputItemProps) => {
   const isMountRef = useRef(false)
   const inputRef = useRef<InputType>(null)
   const theme = useTheme()
+  const hmi = useHmiLayout()
   const saveValue = () => {
     onChanged?.(text, (value: string) => {
       if (!isMountRef.current) return
@@ -62,13 +64,19 @@ export default memo(({ value, label, onChanged, ...props }: InputItemProps) => {
     textRef.current = text
   }
   return (
-    <View style={styles.container}>
-      <Text style={styles.label} size={14}>{label}</Text>
+    <View style={{ ...styles.container, paddingLeft: hmi.isWide ? 20 : 16 }}>
+      <Text style={styles.label} size={hmi.isWide ? 16 : 14}>{label}</Text>
       <Input
         value={text}
         ref={inputRef}
         onChangeText={handleSetSelectMode}
-        style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
+        style={{
+          ...styles.input,
+          minHeight: hmi.isWide ? 48 : 44,
+          maxWidth: hmi.isWide ? 480 : 300,
+          paddingHorizontal: 12,
+          backgroundColor: theme['c-primary-input-background'],
+        }}
         {...props}
         onBlur={saveValue}
        />
@@ -88,7 +96,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.2)',
     flexGrow: 1,
     flexShrink: 1,
-    borderRadius: 4,
+    borderRadius: 8,
     // paddingTop: 3,
     // paddingBottom: 3,
     maxWidth: 300,
