@@ -608,6 +608,7 @@
   "server_music_connecting": "Connecting…",
   "server_music_connected": "Connected ({{version}})",
   "server_music_connect_failed": "Connection failed, check address and account",
+  "server_music_timeout": "Connection timed out. Check the network or whether WireGuard is connected",
   "server_music_host_required": "Please enter the server address",
   "server_music_cancel": "Close",
   "server_music_need_config": "Server library is not configured yet. Fill in the address, user and password in Settings → Network → Server library; this page will connect automatically after you save.",

@@ -608,6 +608,7 @@
   "server_music_connecting": "连接中…",
   "server_music_connected": "已连接（{{version}}）",
   "server_music_connect_failed": "连接失败，请检查地址与账号",
+  "server_music_timeout": "连接超时，请检查网络或 WireGuard 是否已连接",
   "server_music_host_required": "请填写服务器地址",
   "server_music_cancel": "关闭",
   "server_music_need_config": "还没有配置服务端曲库。请到「设置 → 网络 → 服务端曲库」填写服务器地址、用户名和密码，保存后这里会自动连接。",

@@ -61,6 +61,39 @@ const trimHost = (host: string) => {
   return h.replace(/\/+$/, '')
 }
 
+const REQUEST_TIMEOUT = 15000
+
+/**
+ * 带超时的 fetch：车机走蜂窝/隧道时，服务端不可达会让 fetch 挂很久，
+ * 页面就会一直转圈。超时后统一抛出 REQUEST_TIMEOUT，界面可以立刻提示重试。
+ */
+const fetchWithTimeout = (url: string, init?: Parameters<typeof fetch>[1], timeout = REQUEST_TIMEOUT): Promise<Response> => {
+  return new Promise<Response>((resolve, reject) => {
+    const controller = new AbortController()
+    let settled = false
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      controller.abort()
+      reject(new Error('REQUEST_TIMEOUT'))
+    }, timeout)
+    fetch(url, { ...init, signal: controller.signal }).then(
+      res => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resolve(res)
+      },
+      err => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        reject(err instanceof Error && err.name == 'AbortError' ? new Error('REQUEST_TIMEOUT') : err)
+      },
+    )
+  })
+}
+
 // Subsonic 的密码需要 hex 编码（服务端用 enc:hex 校验），流媒体地址仍走 /rest/stream
 const hexOf = (str: string) => {
   let out = ''
@@ -142,12 +175,12 @@ const authParams = () => `u=${encodeURIComponent(config.user)}&p=enc:${hexOf(con
  */
 const doLogin = async() => {
   if (!config.host) throw new Error('NO_SERVER')
-  const pageRes = await fetch(`${config.host}/manage/login/`)
+  const pageRes = await fetchWithTimeout(`${config.host}/manage/login/`, undefined, 8000)
   const html = await pageRes.text()
   const matched = /name="csrfmiddlewaretoken" value="([^"]+)"/.exec(html)
   if (!matched) throw new Error('LOGIN_PAGE_INVALID')
   const body = `csrfmiddlewaretoken=${encodeURIComponent(matched[1])}&username=${encodeURIComponent(config.user)}&password=${encodeURIComponent(config.pass)}`
-  await fetch(`${config.host}/manage/login/`, {
+  await fetchWithTimeout(`${config.host}/manage/login/`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -156,11 +189,11 @@ const doLogin = async() => {
       Accept: 'text/html,application/xhtml+xml',
     },
     body,
-  })
+  }, 8000)
   // fetch 默认跟随 302（成功会跳到 /manage/users/ 并返回 HTML），所以用探测接口确认 session 是否可用
-  const probe = await fetch(`${config.host}/manage/api/music/albums/?page_size=1&page=1`, {
+  const probe = await fetchWithTimeout(`${config.host}/manage/api/music/albums/?page_size=1&page=1`, {
     headers: { Accept: 'application/json' },
-  })
+  }, 8000)
   const contentType = probe.headers.get('content-type') ?? ''
   if (!contentType.includes('application/json')) throw new Error('LOGIN_FAILED')
   loggedIn = true
@@ -177,7 +210,7 @@ export const login = async() => {
 const api = async<T>(path: string, retry = true): Promise<T> => {
   if (!config.host) throw new Error('NO_SERVER')
   await login()
-  const res = await fetch(`${config.host}${path}`, {
+  const res = await fetchWithTimeout(`${config.host}${path}`, {
     headers: { Accept: 'application/json' },
   })
   const contentType = res.headers.get('content-type') ?? ''

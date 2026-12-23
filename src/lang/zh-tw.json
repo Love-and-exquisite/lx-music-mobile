@@ -608,6 +608,7 @@
   "server_music_connecting": "連線中…",
   "server_music_connected": "已連線（{{version}}）",
   "server_music_connect_failed": "連線失敗，請檢查位址與帳號",
+  "server_music_timeout": "連線逾時，請檢查網路或 WireGuard 是否已連線",
   "server_music_host_required": "請填寫伺服器位址",
   "server_music_cancel": "關閉",
   "server_music_need_config": "尚未設定伺服器曲庫。請到「設定 → 網路 → 伺服器曲庫」填寫位址、帳號與密碼，儲存後這裡會自動連線。",

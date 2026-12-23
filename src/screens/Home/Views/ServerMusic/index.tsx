@@ -218,7 +218,8 @@ export default memo(() => {
     } catch (err: any) {
       logError(err)
       setReady(false)
-      const message = err?.message ? String(err.message) : String(err)
+      const rawMessage = err?.message ? String(err.message) : String(err)
+      const message = rawMessage == 'REQUEST_TIMEOUT' ? t('server_music_timeout') : rawMessage
       setErrMsg(message)
       if (!silent) toast(`${t('server_music_connect_failed')}\n${message}`, 'long')
     } finally {
