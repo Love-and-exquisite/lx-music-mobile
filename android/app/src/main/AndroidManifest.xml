@@ -33,7 +33,7 @@
         android:value="true" />
       <meta-data
         android:name="BYD_SUPPORT_SPLIT_ACTIVITY"
-        android:value="true" />
+        android:value="@integer/byd_support_split_activity" />
       <activity
         android:name=".MainActivity"
         android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
@@ -41,6 +41,9 @@
         android:windowSoftInputMode="adjustResize"
         android:resizeableActivity="true"
         android:exported="true">
+        <layout
+          android:minWidth="320dp"
+          android:minHeight="240dp" />
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

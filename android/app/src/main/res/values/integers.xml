@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 与参考车机 APK 保持一致：Android 12L (API 32) 以下默认关闭，API 32+ 开启 -->
+    <integer name="byd_support_split_activity">0</integer>
+</resources>

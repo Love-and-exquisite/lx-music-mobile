@@ -416,3 +416,13 @@ curl -s https://api.github.com/repos/Love-and-exquisite/lx-music-mobile/releases
 - 播放：歌曲以本地源形式进入播放器（`filePath` 为 `/rest/stream/?id=...` 的 http 流），支持 Range 拖动进度；封面用 `getCoverArt`（300px）。
 - 数据源代码：`src/core/bydsync/index.ts`（API 客户端与 `toMusicInfo` 转换），视图：`src/screens/Home/Views/ServerMusic/index.tsx`。
 - 注意：服务端曲库必须能被车机网络访问；用车机流量卡时填车机能访问的内网/公网地址。
+
+## 十三、车机分屏 / 三分屏兼容
+
+- 本应用是普通 Android 多窗口应用，**分屏（含三窗并排）的入口与界面上限由比亚迪车机系统/桌面控制**；应用只能声明“允许被调整窗口大小”并适配窄窗口布局，无法自行强制车机进入三分屏。
+- `AndroidManifest.xml` 已按参考车机 APK 补齐：
+  - `android:resizeableActivity="true"`（application 与 MainActivity）；
+  - `<meta-data android:name="BYD_SUPPORT_SPLIT_ACTIVITY" android:value="@integer/byd_support_split_activity"/>`：
+    与参考 APK 一样使用**整数资源**而非字面量 `true`（默认 0，`values-v32` 为 1），兼容按 `getInt` 读取的比亚迪框架；
+  - MainActivity 下的 `<layout android:minWidth="320dp" android:minHeight="240dp"/>`，声明多窗口最小宽度/高度。
+- 窄窗口下应用按宽高比（`src/utils/hmi.ts`，`width / height > 1.2` 为横屏车机布局）自动切换到手机竖屏 + 底部导航布局；是否被车机桌面列入分屏/三分屏可选应用仍取决于具体车型与固件白名单。
