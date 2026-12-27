@@ -215,6 +215,7 @@ export default memo(({ onPlay }: DjPanelProps) => {
             <Input
               value={text}
               onChangeText={setText}
+              size={hmi.isWide ? 16 : 15}
               placeholder={t('server_music_dj_placeholder_chat')}
               placeholderTextColor={theme['c-font-label']}
               maxLength={MAX_TEXT}
@@ -223,7 +224,7 @@ export default memo(({ onPlay }: DjPanelProps) => {
               selectionColor={theme['c-primary']}
               returnKeyType="send"
               onSubmitEditing={() => { void handleSubmit() }}
-              style={{ height: hmi.isWide ? 50 : 46, fontSize: hmi.isWide ? 16 : 15, paddingHorizontal: 10, color: theme['c-font'] }}
+              style={{ height: hmi.isWide ? 50 : 46, paddingHorizontal: 10, color: theme['c-font'], textAlignVertical: 'center' }}
             />
           </View>
         )}
